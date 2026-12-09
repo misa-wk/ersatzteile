@@ -491,6 +491,7 @@ function zeigeSync(m) {
   h += '<h3>Änderungen auf diesem Gerät (' + offen.length + ')</h3>' + (offen.length ? offen.slice().reverse().map(c => '<div class="card pending"><div class="title">' + esc(c.summary) + '</div><div class="sub">' + fmtZeit(c.created_at) + ' · ' + (c.sent ? 'an OneDrive übergeben, wartet auf PC' : 'noch nicht übertragen') + '</div><div class="actions" style="justify-content:flex-start;margin-top:6px"><button class="danger" data-verwerfen="' + esc(c.id) + '">Verwerfen</button></div></div>').join('') : '<div class="muted">Keine offenen Änderungen.</div>');
   const ergebnisse = (stand?.changes || []).slice(0, 40);
   h += '<h3 style="margin-top:18px">Vom PC verarbeitet</h3>' + (ergebnisse.length ? ergebnisse.map(c => '<div class="card"><div class="title">' + esc(c.summary || c.kind) + '</div><div>' + statusPill(c.status) + '<span class="pill">' + esc(c.device) + '</span><span class="pill">' + fmtZeit(c.received_at) + '</span></div><div class="sub">' + esc(c.message) + '</div></div>').join('') : '<div class="muted">Noch nichts.</div>');
+  if (vollbildMoeglich()) h += '<h3 style="margin-top:18px">Anzeige</h3><div class="card"><label class="check" style="margin:0;color:inherit;font-size:16px"><input type="checkbox" id="vollbild"' + (vollbildAn() ? ' checked' : '') + '>Vollbild ohne Browserleiste</label><div class="sub">Nach dem Öffnen einmal irgendwo antippen, dann verschwindet die Leiste. Mit Zurück-Wischen erscheint sie wieder.</div></div>';
   h += '<h3 style="margin-top:18px">Ohne Anmeldung (Datei-Weg)</h3><div class="card"><div class="sub">Datenstand öffnen: OneDrive › Apps › Werkzeug › Werkzeug-Stand.json<br>Änderungen sichern: in denselben Ordner unter „Aenderungen“ speichern.</div><div class="actions" style="justify-content:flex-start"><button data-act="dateiOeffnen">Datenstand öffnen</button><button data-act="dateiSichern"' + (offen.some(c => !c.sent) ? '' : ' disabled') + '>Änderungen als Datei sichern</button></div></div>';
   m.innerHTML = h;
 }
@@ -534,6 +535,24 @@ document.addEventListener('change', e => {
 $('#syncBtn').addEventListener('click', () => abgleich().then(n => toast(cloudFehler || (n ? 'Neuer Stand geladen.' : 'Alles aktuell.'))));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cloudAngemeldet()) abgleich(); });
 window.addEventListener('online', () => { if (cloudAngemeldet()) abgleich(); });
+
+/* ---------- Vollbild (ohne Browserleiste) ----------
+   Browser erlauben Vollbild nur nach einem Antippen. Ist die Einstellung an, wechselt die Seite
+   beim ersten Antippen nach dem Öffnen ins Vollbild. Als installierte App ist das nicht nötig. */
+const LS_VOLL = 'werkzeug-vollbild';
+const istApp = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+const vollbildMoeglich = () => !!document.documentElement.requestFullscreen && !istApp();
+const vollbildAn = () => vollbildMoeglich() && (localStorage.getItem(LS_VOLL) ?? (('ontouchstart' in window) ? '1' : '0')) === '1';
+function vollbildStarten() {
+  if (!vollbildAn() || document.fullscreenElement) return;
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+}
+document.addEventListener('click', vollbildStarten, true);
+document.addEventListener('change', e => {
+  if (e.target.id !== 'vollbild') return;
+  localStorage.setItem(LS_VOLL, e.target.checked ? '1' : '0');
+  if (e.target.checked) vollbildStarten(); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+});
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));
 (async function start() {
