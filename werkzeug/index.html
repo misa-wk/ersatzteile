@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Werkzeug">
+<meta name="theme-color" content="#606060">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>Werkzeugausstattung</title>
+<style>
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#eef2f6;color:#18293d;font:16px -apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:#606060;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+header h1{font-size:19px;margin:0;display:flex;align-items:center;gap:8px}
+header h1 span{flex:1}
+#status{font-size:13px;opacity:.9;margin-top:3px}
+#status.warn{color:#ffd9a8;opacity:1}
+header button{background:#ffffff22;color:#fff;border:1px solid #ffffff55}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;background:#fff;border-top:1px solid #d0d9e3;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;background:none;padding:8px 2px 9px;font-size:11px;color:#526981;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button b{font-size:20px;line-height:22px;font-weight:400}
+nav button.active{color:#15588a}
+nav button .badge{position:absolute;margin-left:26px;margin-top:-2px;background:#c0392b;color:#fff;border-radius:9px;font-size:10px;padding:1px 5px}
+main{padding:12px;max-width:900px;margin:auto}
+h2{font-size:20px;margin:4px 0 12px}
+button,input,select,textarea{font:inherit}
+button{border:1px solid #bdcadd;border-radius:8px;padding:9px 13px;color:#153555;background:#fff;font-weight:600;cursor:pointer}
+button.primary{background:#15588a;color:#fff;border-color:#15588a}
+button.danger{color:#9e301f}
+button:disabled{opacity:.5}
+input,select,textarea{border:1px solid #b7c6d7;border-radius:8px;background:#fff;color:#18293d;padding:9px;min-width:0;font-size:16px}
+input[type=search]{width:100%}
+textarea{width:100%;min-height:80px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.bar>input[type=search]{flex:1 1 200px}
+.card{background:#fff;border:1px solid #d6e0ea;border-radius:10px;padding:12px;margin-bottom:8px}
+.list .card{display:flex;gap:10px;align-items:center;cursor:pointer}
+.list .card .grow{flex:1;min-width:0}
+.title{font-weight:600}
+.sub{color:#526981;font-size:13px;margin-top:2px}
+.qty{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-size:18px;font-weight:600}
+.qty small{display:block;font-size:11px;font-weight:400;color:#526981}
+.low{color:#b03a1e}
+.ok{color:#1f7a3a}
+.pill{display:inline-block;padding:2px 8px;background:#e6eef7;border-radius:12px;font-size:12px;margin:2px 4px 0 0}
+.pill.red{background:#fbe3df;color:#9e301f}
+.pill.orange{background:#fdf0d8;color:#8b4d0d}
+.pill.green{background:#ddf2e3;color:#1f6a33}
+.pill.blue{background:#dceaf8;color:#15588a}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chips button{padding:6px 12px;border-radius:16px;font-size:14px}
+.chips button.active{background:#15588a;color:#fff;border-color:#15588a}
+.muted{color:#526981}
+.empty{color:#526981;text-align:center;padding:30px 10px}
+.count{width:74px;text-align:right;font-size:18px;padding:8px}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper button{width:46px;height:46px;font-size:22px;padding:0}
+.stepper input{width:90px;text-align:center;font-size:22px}
+dialog{border:0;border-radius:14px;padding:16px;width:min(560px,94vw);max-height:88vh;overflow:auto}
+dialog::backdrop{background:#0c223b80}
+dialog h3{margin:0 0 10px}
+label{display:grid;gap:4px;margin-bottom:10px;font-size:14px;color:#33475d}
+.actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.sticky-actions{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));background:#eef2f6ee;padding:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.check{display:flex;align-items:center;gap:10px}
+.check input{width:22px;height:22px}
+a{color:#0b5487}
+.pending{border-left:4px solid #e0a030}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom));background:#18293d;color:#fff;padding:10px 16px;border-radius:10px;z-index:20;max-width:90vw;font-size:14px;display:none}
+table.events{width:100%;border-collapse:collapse;font-size:14px}
+table.events td{padding:5px 4px;border-bottom:1px solid #e1e8ef;vertical-align:top}
+</style>
+</head>
+<body>
+<header>
+  <h1><span>Werkzeugausstattung</span><button id="syncBtn" type="button">↻</button></h1>
+  <div id="status">…</div>
+</header>
+<main id="main"></main>
+<nav id="nav"></nav>
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+<input type="file" id="fileStand" accept=".json,.txt,application/json,text/plain" hidden>
+<script>
+'use strict';
+/* =====================================================================
+   Werkzeugausstattung – Begleit-App für Handy und iPad
+   Das PC-Programm legt "Werkzeug-Stand.json" in OneDrive › Apps › Ersatzteile ›
+   Werkzeugausstattung ab. Diese Seite liest den Stand und legt jede Änderung als eigene
+   Datei in "Aenderungen" ab. Das PC-Programm übernimmt sie beim nächsten Abgleich.
+   In dieser Datei stehen KEINE Firmendaten.
+   ===================================================================== */
+const ORDNER = 'Werkzeugausstattung';
+const STAND = ORDNER + '/Werkzeug-Stand.json';
+const LS_STAND = 'werkzeug-stand-v1', LS_OFFEN = 'werkzeug-offen-v1', LS_CLOUD = 'werkzeug-onedrive-v1';
+const MS_CLIENT_ID = 'c80d8d38-b936-4cf9-9afa-787054c93cd8';   // dieselbe App-Registrierung wie "Ersatzteile"
+const MS_LOGIN = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
+const MS_SCOPE = 'Files.ReadWrite.AppFolder offline_access';
+const GRAPH_APP = 'https://graph.microsoft.com/v1.0/me/drive/special/approot';
+const cloudMoeglich = location.protocol === 'https:';
+
+const $ = s => document.querySelector(s);
+const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]);
+const heute = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const fmt = x => x ? String(x).slice(0, 10).split('-').reverse().join('.') : '';
+const fmtZeit = x => { if (!x) return ''; const d = new Date(x); return isNaN(d) ? fmt(x) : d.toLocaleString('de-DE', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }); };
+const kitName = id => 'WA-' + String(id).padStart(3, '0');
+const euro = x => x === '' || x == null ? '' : Number(x).toLocaleString('de-DE', { minimumFractionDigits:2, maximumFractionDigits:2 }) + ' €';
+const finde = (q, ...t) => t.join(' ').toLocaleLowerCase('de-DE').includes(q.toLocaleLowerCase('de-DE').trim());
+const neueId = () => Date.now().toString(36) + '-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
+const geraet = () => /iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'iPad' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Browser';
+const TYPEN = { rescue:'Höhenrettung', torque:'Drehmomentschrauber', scale:'Kranwaagen' };
+
+let stand = null;          // Datenstand vom PC
+let offen = [];            // Änderungen auf diesem Gerät: {id,kind,...,sent}
+let cloud = null, cloudFehler = '', laeuft = null;
+let tab = 'kits', kitAuswahl = null, zaehlen = null, filter = { kits:'', kit:'', kitModus:'alle', tools:'', orders:'', devices:'', devType:'rescue', contacts:'' };
+let wahlOrders = new Set();
+
+function laden() {
+  try { stand = JSON.parse(localStorage.getItem(LS_STAND) || 'null'); } catch { stand = null; }
+  try { offen = JSON.parse(localStorage.getItem(LS_OFFEN) || '[]'); } catch { offen = []; }
+  try { cloud = JSON.parse(localStorage.getItem(LS_CLOUD) || 'null'); } catch { cloud = null; }
+}
+function merken() {
+  try { localStorage.setItem(LS_OFFEN, JSON.stringify(offen)); } catch (e) { alert('Speichern auf dem Gerät fehlgeschlagen: ' + e.message); }
+}
+function standMerken() { try { localStorage.setItem(LS_STAND, JSON.stringify(stand)); } catch (e) { console.warn(e); } }
+function cloudMerken() { try { cloud ? localStorage.setItem(LS_CLOUD, JSON.stringify(cloud)) : localStorage.removeItem(LS_CLOUD); } catch {} }
+function toast(t, ms = 2600) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', ms); }
+
+function standSetzen(neu) {
+  if (!neu || neu.format !== 'werkzeug-stand') throw new Error('Das ist keine Werkzeug-Stand-Datei.');
+  stand = neu; standMerken();
+  // Änderungen, die der PC bereits verarbeitet hat, hier entfernen
+  const erledigt = new Set((stand.changes || []).map(c => c.id));
+  const vorher = offen.length;
+  offen = offen.filter(c => !erledigt.has(c.id)); merken();
+  return vorher - offen.length;
+}
+
+/* ---------- Änderungen von diesem Gerät über den PC-Stand legen ---------- */
+function kitsAnsicht() {
+  if (!stand) return [];
+  return stand.kits.map(k => {
+    const items = k.items.map(i => Object.assign({}, i));
+    for (const ch of offen) {
+      if (ch.kind !== 'inventory' || ch.kit !== k.kit) continue;
+      for (const e of ch.items) {
+        const it = items.find(x => x.id === e.id); if (!it) continue;
+        if (e.qty !== undefined && e.qty !== null && e.qty !== '') it.qty = Number(e.qty);
+        if ('note' in e) it.note = e.note;
+        it.wartet = true;
+      }
+    }
+    return Object.assign({}, k, { items });
+  });
+}
+function offeneBestellungen() {
+  if (!stand) return [];
+  const gebucht = new Set(offen.filter(c => c.kind === 'receive').flatMap(c => c.ids));
+  return stand.orders.filter(o => !o.delivered).map(o => Object.assign({}, o, { wartet: gebucht.has(o.id) }));
+}
+function geraeteAnsicht() {
+  if (!stand) return [];
+  return stand.devices.map(d => {
+    const p = offen.filter(c => c.kind === 'service' && c.device === d.id).map(c => c.day).sort().pop();
+    if (!p || (d.service && d.service >= p)) return d;
+    const neu = Object.assign({}, d, { service: p, wartet: true });
+    const basis = new Date(p + 'T12:00:00'); basis.setFullYear(basis.getFullYear() + (d.interval || 1));
+    neu.service_due = basis.toISOString().slice(0, 10);
+    return neu;
+  });
+}
+function aenderungAnlegen(ch) {
+  ch.id = neueId(); ch.source = geraet(); ch.created_at = new Date().toISOString(); ch.sent = false;
+  offen.push(ch); merken(); alles();
+  abgleich().then(() => toast(ch.sent ? 'Gespeichert und an OneDrive übergeben.' : 'Auf dem Gerät gespeichert – wird übertragen, sobald OneDrive erreichbar ist.', 3200));
+}
+
+/* ---------- OneDrive (nur der App-Ordner) ---------- */
+const cloudAngemeldet = () => !!(cloud && (cloud.refresh || cloud.access));
+const cloudRueck = () => location.origin + location.pathname.replace(/index\.html$/i, '');
+const b64url = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function anmelden(still) {
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+  const st = b64url(crypto.getRandomValues(new Uint8Array(16)));
+  sessionStorage.setItem('wz-pkce', JSON.stringify({ verifier, st, still: !!still }));
+  const p = new URLSearchParams({ client_id: MS_CLIENT_ID, response_type: 'code', redirect_uri: cloudRueck(), scope: MS_SCOPE, code_challenge: challenge, code_challenge_method: 'S256', state: st, response_mode: 'query' });
+  if (still) p.set('prompt', 'none');
+  location.href = MS_LOGIN + '/authorize?' + p;
+}
+async function tokenHolen(form) {
+  const r = await fetch(MS_LOGIN + '/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(Object.assign({ client_id: MS_CLIENT_ID, scope: MS_SCOPE }, form)) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error(j.error_description || j.error || ('Anmeldung fehlgeschlagen (' + r.status + ')'));
+  cloud = Object.assign(cloud || {}, { access: j.access_token, ablauf: Date.now() + (j.expires_in || 3600) * 1000, refresh: j.refresh_token || (cloud && cloud.refresh) });
+  cloudMerken();
+}
+async function ruecksprung() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('code') && !q.has('error')) return;
+  history.replaceState(null, '', cloudRueck());
+  const p = JSON.parse(sessionStorage.getItem('wz-pkce') || 'null'); sessionStorage.removeItem('wz-pkce');
+  if (!p || q.get('state') !== p.st) return;
+  if (q.has('error')) {
+    if (p.still) { cloud = null; cloudMerken(); cloudFehler = 'Bitte erneut bei Microsoft anmelden.'; }
+    else cloudFehler = q.get('error_description') || q.get('error');
+    return;
+  }
+  try { await tokenHolen({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: cloudRueck(), code_verifier: p.verifier }); cloudFehler = ''; }
+  catch (e) { cloudFehler = e.message; }
+}
+async function token() {
+  if (cloud && cloud.access && cloud.ablauf - 60000 > Date.now()) return cloud.access;
+  if (cloud && cloud.refresh) {
+    try { await tokenHolen({ grant_type: 'refresh_token', refresh_token: cloud.refresh }); return cloud.access; }
+    catch (e) { if (!navigator.onLine) throw new Error('offline'); cloud.refresh = null; cloudMerken(); }
+  }
+  const zuletzt = +sessionStorage.getItem('wz-still') || 0;
+  if (Date.now() - zuletzt > 60000) { sessionStorage.setItem('wz-still', Date.now()); await anmelden(true); }
+  throw new Error('Anmeldung nötig');
+}
+async function graph(pfad, opt = {}) {
+  const t = await token();
+  return fetch(GRAPH_APP + pfad, Object.assign({}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + t }, opt.headers || {}) }));
+}
+const pfad = name => ':/' + name.split('/').map(encodeURIComponent).join('/') + ':';
+
+function abgleich() { if (!laeuft) laeuft = abgleichIntern().finally(() => { laeuft = null; }); return laeuft; }
+async function abgleichIntern() {
+  if (!cloudMoeglich || !cloudAngemeldet()) { zeigeStatus(); return false; }
+  $('#syncBtn').disabled = true;
+  let neu = false;
+  try {
+    // 1. eigene Änderungen hochladen (jede als eigene Datei, so gibt es keine Konflikte)
+    for (const ch of offen.filter(c => !c.sent)) {
+      const daten = Object.assign({}, ch); delete daten.sent;
+      const r = await graph(pfad(ORDNER + '/Aenderungen/' + geraet() + '-' + ch.id + '.json') + '/content', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ format: 'werkzeug-aenderungen', changes: [daten] }) });
+      if (!r.ok) throw new Error('Hochladen nach OneDrive: ' + r.status);
+      ch.sent = true; merken();
+    }
+    // 2. aktuellen PC-Stand holen
+    const m = await graph(pfad(STAND) + '?select=eTag,lastModifiedDateTime');
+    if (m.status === 404) throw new Error('Noch kein Datenstand vom PC in OneDrive. Bitte das Werkzeugprogramm am PC einmal starten.');
+    if (!m.ok) throw new Error('OneDrive: ' + m.status);
+    const meta = await m.json();
+    if (!stand || meta.eTag !== cloud.etag) {
+      const r = await graph(pfad(STAND) + '/content');
+      if (!r.ok) throw new Error('Datenstand laden: ' + r.status);
+      const erledigt = standSetzen(JSON.parse(await r.text()));
+      cloud.etag = meta.eTag; cloudMerken(); neu = true;
+      if (erledigt) toast(erledigt + ' Änderung(en) vom PC verarbeitet – Ergebnis unter „Abgleich“.', 3500);
+    }
+    cloudFehler = '';
+  } catch (e) {
+    console.warn(e);
+    cloudFehler = e.message === 'offline' || !navigator.onLine ? 'Keine Verbindung – Änderungen werden später übertragen.' : (e.message === 'Anmeldung nötig' ? 'Bitte erneut bei Microsoft anmelden.' : e.message);
+  }
+  $('#syncBtn').disabled = false;
+  if (neu) alles(); else { zeigeStatus(); zeigeNav(); if (tab === 'sync') zeige(); }
+  return neu;
+}
+function abmelden() {
+  if (!confirm('OneDrive-Verbindung auf diesem Gerät trennen?')) return;
+  cloud = null; cloudMerken(); alles();
+}
+
+/* ---------- Datei-Weg ohne Anmeldung ---------- */
+$('#fileStand').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const n = standSetzen(JSON.parse(await f.text())); alles(); toast('Datenstand geladen.' + (n ? ' ' + n + ' Änderung(en) vom PC verarbeitet.' : '')); }
+  catch (err) { alert('Datei konnte nicht gelesen werden: ' + err.message); }
+});
+async function aenderungenAlsDatei() {
+  const liste = offen.map(c => { const d = Object.assign({}, c); delete d.sent; return d; });
+  if (!liste.length) { toast('Keine offenen Änderungen.'); return; }
+  const android = /Android/i.test(navigator.userAgent);
+  const name = 'Werkzeug-Aenderungen-' + heute() + (android ? '.txt' : '.json');
+  const blob = new Blob([JSON.stringify({ format: 'werkzeug-aenderungen', changes: liste })], { type: android ? 'text/plain' : 'application/json' });
+  const datei = new File([blob], name, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [datei] })) {
+    try { await navigator.share({ files: [datei], title: name }); } catch (e) { if (e.name === 'AbortError') return; }
+  } else {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  }
+  if (confirm('Wurde die Datei in OneDrive › Apps › Ersatzteile › Werkzeugausstattung › Aenderungen gespeichert?')) {
+    offen.forEach(c => c.sent = true); merken(); alles();
+  }
+}
+
+/* ---------- Oberfläche ---------- */
+const TABS = [['kits','🧰','Ausstattung'],['tools','📖','Katalog'],['orders','📦','Eingang'],['devices','🛡️','Prüfgeräte'],['contacts','☎️','Kontakte'],['sync','⇅','Abgleich']];
+function zeigeNav() {
+  const n = offen.length;
+  $('#nav').innerHTML = TABS.map(([id, ic, t]) => '<button type="button" data-tab="' + id + '" class="' + (tab === id ? 'active' : '') + '"><b>' + ic + '</b>' + t + (id === 'sync' && n ? '<span class="badge">' + n + '</span>' : '') + '</button>').join('');
+}
+function zeigeStatus() {
+  const el = $('#status'); let t = '', warn = false;
+  if (!stand) { t = 'Noch keine Daten – unter „Abgleich“ verbinden.'; warn = true; }
+  else {
+    t = 'Stand PC: ' + fmtZeit(stand.generated_at);
+    const alter = (Date.now() - new Date(stand.generated_at)) / 86400000;
+    if (alter > 3) { t += ' (PC-Programm länger nicht gestartet)'; warn = true; }
+  }
+  const unges = offen.filter(c => !c.sent).length, wart = offen.length - unges;
+  if (unges) { t += ' · ' + unges + ' nicht übertragen'; warn = true; }
+  if (wart) t += ' · ' + wart + ' warten auf PC';
+  if (cloudFehler) { t += ' · ' + cloudFehler; warn = true; }
+  el.textContent = t; el.className = warn ? 'warn' : '';
+  $('#syncBtn').hidden = !(cloudMoeglich && cloudAngemeldet());
+}
+function alles() { zeigeStatus(); zeigeNav(); zeige(); }
+function zeige() {
+  const m = $('#main');
+  if (!stand && tab !== 'sync') { m.innerHTML = '<div class="empty">Noch kein Datenstand auf diesem Gerät.<br><br><button class="primary" data-tab="sync">Zum Abgleich</button></div>'; return; }
+  ({ kits: zeigeKits, tools: zeigeTools, orders: zeigeOrders, devices: zeigeDevices, contacts: zeigeContacts, sync: zeigeSync })[tab](m);
+}
+function suchfeld(key, ph) { return '<input type="search" data-filter="' + key + '" placeholder="' + esc(ph) + '" value="' + esc(filter[key]) + '">'; }
+
+/* Ausstattungen */
+function zeigeKits(m) {
+  if (kitAuswahl != null) return zeigeKit(m);
+  const q = filter.kits;
+  const kits = kitsAnsicht().filter(k => !q || finde(q, kitName(k.kit), k.worker, k.vehicle));
+  m.innerHTML = '<h2>Ausstattungen</h2><div class="bar">' + suchfeld('kits', 'Monteur, Fahrzeug oder WA-Nummer') + '</div><div class="list">' +
+    (kits.map(k => {
+      const fehlt = k.items.filter(i => i.qty != null && i.qty < i.target).length;
+      const offenZ = k.items.filter(i => i.qty == null).length;
+      const best = k.items.reduce((s, i) => s + (i.ordered ? 1 : 0), 0);
+      return '<div class="card' + (k.items.some(i => i.wartet) ? ' pending' : '') + '" data-kit="' + k.kit + '"><div class="grow"><div class="title">' + esc(k.worker) + '</div><div class="sub">' + kitName(k.kit) + ' · ' + esc(k.vehicle || 'Fahrzeug offen') + '</div><div>' +
+        (fehlt ? '<span class="pill red">' + fehlt + ' unter Soll</span>' : '') + (offenZ ? '<span class="pill">' + offenZ + ' ungezählt</span>' : '') + (best ? '<span class="pill blue">' + best + ' bestellt</span>' : '') +
+        '<span class="pill">Inventur: ' + (fmt(k.last_inventory) || '–') + '</span></div></div><div class="qty">›</div></div>';
+    }).join('') || '<div class="empty">Keine Ausstattung gefunden.</div>') + '</div>';
+}
+function zeigeKit(m) {
+  const k = kitsAnsicht().find(x => x.kit === kitAuswahl);
+  if (!k) { kitAuswahl = null; return zeigeKits(m); }
+  const q = filter.kit, modus = filter.kitModus;
+  let items = k.items.filter(i => !q || finde(q, i.name, i.material, i.note));
+  if (modus === 'fehlt') items = items.filter(i => i.qty == null || i.qty < i.target);
+  if (modus === 'bestellt') items = items.filter(i => i.ordered);
+  const kopf = '<div class="bar"><button data-act="kitZurueck">‹ Zurück</button><div style="flex:1"><div class="title">' + esc(k.worker) + '</div><div class="sub">' + kitName(k.kit) + ' · ' + esc(k.vehicle || 'Fahrzeug offen') + ' · Inventur ' + (fmt(k.last_inventory) || '–') + '</div></div></div>';
+  const chips = '<div class="chips">' + [['alle','Alle'],['fehlt','Fehlt/ungezählt'],['bestellt','Bestellt']].map(([id, t]) => '<button data-modus="' + id + '" class="' + (modus === id ? 'active' : '') + '">' + t + '</button>').join('') + '</div>';
+  if (zaehlen && zaehlen.kit === k.kit) {
+    const n = Object.values(zaehlen.werte).filter(v => v !== '').length;
+    m.innerHTML = kopf + '<div class="card"><b>Inventur zählen</b><div class="sub">Gezählte Menge je Position eintragen. Leere Felder bleiben unverändert.</div><label style="margin-top:8px">Inventurdatum<input type="date" id="zDatum" value="' + esc(zaehlen.day) + '" max="' + heute() + '"></label></div>' +
+      '<div class="bar">' + suchfeld('kit', 'Position suchen') + '</div>' + chips + '<div class="list">' +
+      items.map(i => '<div class="card" style="cursor:default"><div class="grow"><div class="title">' + i.pos + '. ' + esc(i.name) + '</div><div class="sub">Soll ' + i.target + ' · Bestand ' + (i.qty ?? '–') + (i.material ? ' · ' + esc(i.material) : '') + '</div>' + (i.note ? '<div class="sub">📝 ' + esc(i.note) + '</div>' : '') + '</div><input class="count" type="number" inputmode="numeric" min="0" step="1" data-zaehl="' + i.id + '" placeholder="' + (i.qty ?? '') + '" value="' + esc(zaehlen.werte[i.id] ?? '') + '"></div>').join('') +
+      '</div><div class="sticky-actions"><button data-act="zFuellen">Leere = Bestand</button><span style="flex:1" class="muted" id="zAnzahl">' + n + ' erfasst</span><button data-act="zAbbrechen">Abbrechen</button><button class="primary" data-act="zSpeichern">Speichern</button></div>';
+    return;
+  }
+  m.innerHTML = kopf + '<div class="bar">' + suchfeld('kit', 'Position suchen') + '<button class="primary" data-act="zStart">Inventur zählen</button></div>' + chips + '<div class="list">' +
+    (items.map(i => {
+      const kl = i.qty == null ? '' : (i.qty < i.target ? 'low' : 'ok');
+      return '<div class="card' + (i.wartet ? ' pending' : '') + '" data-pos="' + i.id + '"><div class="grow"><div class="title">' + i.pos + '. ' + esc(i.name) + '</div><div class="sub">' + esc(i.material) + '</div>' + (i.note ? '<div class="sub">📝 ' + esc(i.note) + '</div>' : '') +
+        (i.ordered ? '<span class="pill blue">' + i.ordered + ' bestellt</span>' : '') + (i.wartet ? '<span class="pill orange">wartet auf PC</span>' : '') + '</div><div class="qty ' + kl + '">' + (i.qty ?? '–') + ' / ' + i.target + '<small>Ist / Soll</small></div></div>';
+    }).join('') || '<div class="empty">Keine Positionen.</div>') + '</div>';
+}
+function positionBearbeiten(id) {
+  const k = kitsAnsicht().find(x => x.kit === kitAuswahl), i = k.items.find(x => x.id === id);
+  const d = $('#dlg');
+  d.innerHTML = '<h3>' + esc(i.name) + '</h3><div class="sub" style="margin-bottom:10px">' + kitName(k.kit) + ' · ' + esc(k.worker) + ' · Soll ' + i.target + (i.material ? ' · ' + esc(i.material) : '') + '</div>' +
+    '<label>Ist-Menge<div class="stepper"><button type="button" data-step="-1">−</button><input id="pQty" type="number" inputmode="numeric" min="0" value="' + (i.qty ?? '') + '"><button type="button" data-step="1">+</button></div></label>' +
+    '<label>Notiz<textarea id="pNote">' + esc(i.note) + '</textarea></label><label>Datum<input type="date" id="pDay" value="' + heute() + '" max="' + heute() + '"></label>' +
+    '<div class="actions"><button type="button" data-close>Abbrechen</button><button type="button" class="primary" id="pSave">Speichern</button></div>';
+  d.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const f = $('#pQty'); f.value = Math.max(0, (Number(f.value) || 0) + Number(b.dataset.step)); });
+  $('#pSave').onclick = () => {
+    const qty = $('#pQty').value.trim(), note = $('#pNote').value.trim(), day = $('#pDay').value;
+    if (qty !== '' && !/^\d+$/.test(qty)) { alert('Bitte eine ganze Zahl eingeben.'); return; }
+    if (!day || day > heute()) { alert('Bitte ein gültiges Datum wählen.'); return; }
+    const orig = stand.kits.find(x => x.kit === k.kit).items.find(x => x.id === id);
+    const e = { id, name: i.name };
+    if (qty !== '' && Number(qty) !== i.qty) e.qty = Number(qty);
+    if (note !== (i.note || '')) { e.note = note; e.old_note = orig.note || ''; }
+    if (!('qty' in e) && !('note' in e)) { d.close(); return; }
+    d.close();
+    aenderungAnlegen({ kind: 'inventory', kit: k.kit, day, revision: k.revision, items: [e], summary: kitName(k.kit) + ' ' + k.worker + ': ' + i.name + ('qty' in e ? ' → ' + e.qty : '') + ('note' in e ? ' (Notiz)' : '') });
+  };
+  d.showModal();
+}
+function zaehlenSpeichern() {
+  const k = kitsAnsicht().find(x => x.kit === zaehlen.kit);
+  const day = $('#zDatum').value;
+  if (!day || day > heute()) { alert('Bitte ein gültiges Inventurdatum wählen.'); return; }
+  const items = [];
+  for (const [id, v] of Object.entries(zaehlen.werte)) {
+    if (v === '') continue;
+    if (!/^\d+$/.test(v)) { alert('Bitte nur ganze Zahlen eintragen.'); return; }
+    const i = k.items.find(x => x.id === Number(id)); if (!i) continue;
+    items.push({ id: i.id, name: i.name, qty: Number(v) });
+  }
+  if (!items.length) { alert('Es wurde keine Menge eingetragen.'); return; }
+  if (!confirm(items.length + ' Position(en) als Inventur vom ' + fmt(day) + ' speichern?')) return;
+  aenderungAnlegen({ kind: 'inventory', kit: k.kit, day, revision: k.revision, items, summary: 'Inventur ' + kitName(k.kit) + ' ' + k.worker + ' (' + items.length + ' Pos.)' });
+  zaehlen = null; alles();
+}
+
+/* Katalog */
+function zeigeTools(m) {
+  const q = filter.tools;
+  const list = stand.tools.filter(t => !q || finde(q, t.name, t.material, t.supplier_name, t.catalog_note));
+  m.innerHTML = '<h2>Werkzeugkatalog</h2><div class="bar">' + suchfeld('tools', 'Bezeichnung, Material, Lieferant') + '</div><div class="muted" style="font-size:13px;margin-bottom:6px">' + list.length + ' Werkzeuge</div>' +
+    list.slice(0, 300).map(t => '<div class="card"><div class="title">' + esc(t.name) + '</div><div class="sub">' + esc([t.material, t.supplier_name].filter(Boolean).join(' · ')) + '</div><div>' +
+      (t.price ? '<span class="pill">' + euro(t.price) + (t.unit ? ' / ' + esc(t.unit) : '') + '</span>' : '') + '<span class="pill">Soll je Wagen ' + t.target + '</span><span class="pill">Bestand gesamt ' + t.inventory_total + '</span>' +
+      (t.price_at ? '<span class="pill">Preis vom ' + fmt(t.price_at) + '</span>' : '') + '</div>' + (t.catalog_note ? '<div class="sub">📝 ' + esc(t.catalog_note) + '</div>' : '') +
+      (t.url && /^https?:/i.test(t.url) ? '<div style="margin-top:6px"><a href="' + esc(t.url) + '" target="_blank" rel="noopener noreferrer">Beim Lieferanten ansehen ↗</a></div>' : '') + '</div>').join('') +
+    (list.length > 300 ? '<div class="empty">Weitere Treffer – bitte Suche eingrenzen.</div>' : '');
+}
+
+/* Wareneingang */
+function zeigeOrders(m) {
+  const q = filter.orders;
+  const kits = Object.fromEntries(stand.kits.map(k => [k.kit, k]));
+  const list = offeneBestellungen().filter(o => !q || finde(q, o.name, o.material, o.ref, o.supplier, kitName(o.kit), kits[o.kit]?.worker || o.worker));
+  const gruppen = {};
+  list.forEach(o => (gruppen[o.kit] = gruppen[o.kit] || []).push(o));
+  for (const id of [...wahlOrders]) if (!list.some(o => o.id === id && !o.wartet)) wahlOrders.delete(id);
+  m.innerHTML = '<h2>Wareneingang</h2><div class="bar">' + suchfeld('orders', 'Werkzeug, GA-Nummer, Monteur') + '</div>' +
+    (Object.keys(gruppen).sort((a, b) => a - b).map(kit => '<h3 style="margin:14px 0 6px;font-size:16px">' + kitName(kit) + ' · ' + esc(kits[kit]?.worker || gruppen[kit][0].worker) + '</h3>' +
+      gruppen[kit].map(o => '<label class="card check' + (o.wartet ? ' pending' : '') + '" style="margin-bottom:8px;color:inherit;font-size:16px"><input type="checkbox" data-order="' + o.id + '"' + (wahlOrders.has(o.id) ? ' checked' : '') + (o.wartet ? ' disabled' : '') + '><div class="grow" style="flex:1"><div class="title">' + o.qty + ' × ' + esc(o.name) + '</div><div class="sub">' + esc([o.material, o.supplier, o.ref ? 'GA ' + o.ref : 'GA offen', 'bestellt ' + fmt(o.day)].filter(Boolean).join(' · ')) + '</div>' + (o.note ? '<div class="sub">📝 ' + esc(o.note) + '</div>' : '') + (o.wartet ? '<span class="pill orange">gebucht, wartet auf PC</span>' : '') + '</div></label>').join('')).join('') || '<div class="empty">Keine offenen Lieferungen.</div>') +
+    (list.length ? '<div class="sticky-actions"><label style="margin:0;flex-direction:row;display:flex;align-items:center;gap:6px">Eingang<input type="date" id="oDay" value="' + heute() + '" max="' + heute() + '"></label><span style="flex:1"></span><button class="primary" data-act="oBuchen"' + (wahlOrders.size ? '' : ' disabled') + '>' + wahlOrders.size + ' als geliefert buchen</button></div>' : '');
+}
+function ordersBuchen() {
+  const day = $('#oDay').value;
+  if (!day || day > heute()) { alert('Bitte ein gültiges Eingangsdatum wählen.'); return; }
+  const ids = [...wahlOrders]; if (!ids.length) return;
+  const namen = stand.orders.filter(o => ids.includes(o.id)).map(o => o.qty + ' × ' + o.name);
+  if (!confirm('Wareneingang am ' + fmt(day) + ' buchen?\n\n' + namen.join('\n'))) return;
+  wahlOrders.clear();
+  aenderungAnlegen({ kind: 'receive', day, ids, summary: 'Wareneingang ' + fmt(day) + ': ' + (namen.length === 1 ? namen[0] : namen.length + ' Positionen') });
+}
+
+/* Prüfgeräte */
+function faelligPill(d) {
+  if (!d.service_due) return '<span class="pill">Prüfung: kein Datum</span>';
+  const tage = (new Date(d.service_due) - new Date(heute())) / 86400000;
+  return '<span class="pill ' + (tage <= 0 ? 'red' : tage <= 60 ? 'orange' : 'green') + '">fällig ' + fmt(d.service_due) + '</span>';
+}
+function zeigeDevices(m) {
+  const q = filter.devices, typ = filter.devType;
+  const alle = geraeteAnsicht();
+  const list = alle.filter(d => d.device_type === typ && (!q || finde(q, d.serial, d.model, d.worker))).sort((a, b) => (a.service_due || '9') < (b.service_due || '9') ? -1 : 1);
+  m.innerHTML = '<h2>Prüfgeräte</h2><div class="chips">' + Object.entries(TYPEN).map(([id, t]) => {
+      const f = alle.filter(d => d.device_type === id && d.service_due && d.service_due <= heute()).length;
+      return '<button data-devtyp="' + id + '" class="' + (typ === id ? 'active' : '') + '">' + t + (f ? ' (' + f + ' fällig)' : '') + '</button>';
+    }).join('') + '</div><div class="bar">' + suchfeld('devices', 'Seriennummer, Typ, Monteur') + '</div><div class="list">' +
+    (list.map(d => '<div class="card' + (d.wartet ? ' pending' : '') + '" data-device="' + d.id + '"><div class="grow"><div class="title">' + esc(d.serial) + '</div><div class="sub">' + esc([d.model, d.worker || 'nicht zugeordnet'].filter(Boolean).join(' · ')) + '</div><div>' + faelligPill(d) + '<span class="pill">letzte Prüfung ' + (fmt(d.service) || '–') + '</span>' + (d.wartet ? '<span class="pill orange">wartet auf PC</span>' : '') + '</div></div><div class="qty">›</div></div>').join('') || '<div class="empty">Keine Geräte.</div>') + '</div>';
+}
+function geraetZeigen(id) {
+  const g = geraeteAnsicht().find(x => x.id === id), d = $('#dlg');
+  const art = { assignment: 'Zuordnung', service: 'Prüfung', inventory: 'Inventur' };
+  d.innerHTML = '<h3>' + esc(g.serial) + '</h3><div class="sub">' + esc(TYPEN[g.device_type] + (g.model ? ' · ' + g.model : '')) + '<br>' + esc(g.worker || 'nicht zugeordnet') + (g.purchased ? ' · gekauft ' + fmt(g.purchased) : '') + ' · Intervall ' + g.interval + ' J.</div><div style="margin:8px 0">' + faelligPill(g) + '</div>' +
+    (g.events.length ? '<table class="events">' + g.events.map(e => '<tr><td>' + fmt(e.day) + '</td><td>' + (art[e.kind] || e.kind) + '</td><td>' + esc([e.worker, e.note].filter(Boolean).join(' · ')) + '</td></tr>').join('') + '</table>' : '') +
+    '<h3 style="margin-top:16px">Prüfung erfassen</h3><label>Prüfdatum<input type="date" id="gDay" value="' + heute() + '" max="' + heute() + '"></label><label>Bemerkung<input id="gNote" placeholder="optional"></label>' +
+    '<div class="actions"><button type="button" data-close>Schließen</button><button type="button" class="primary" id="gSave">Prüfung speichern</button></div>';
+  $('#gSave').onclick = () => {
+    const day = $('#gDay').value;
+    if (!day || day > heute()) { alert('Bitte ein gültiges Prüfdatum wählen.'); return; }
+    d.close();
+    aenderungAnlegen({ kind: 'service', device: g.id, day, note: $('#gNote').value.trim(), summary: 'Prüfung ' + g.serial + ' am ' + fmt(day) });
+  };
+  d.showModal();
+}
+
+/* Kontakte */
+function zeigeContacts(m) {
+  const q = filter.contacts;
+  const list = stand.contacts.filter(c => !q || finde(q, c.company, c.name, c.note, c.phone, c.email));
+  m.innerHTML = '<h2>Kontakte</h2><div class="bar">' + suchfeld('contacts', 'Firma oder Name') + '</div>' +
+    (list.map(c => '<div class="card"><div class="title">' + esc(c.name) + '</div><div class="sub">' + esc(c.company) + (c.customer_number ? ' · Kundennr. ' + esc(c.customer_number) : '') + '</div>' +
+      (c.phone ? '<div style="margin-top:6px">📞 <a href="tel:' + esc(c.phone.replace(/[^\d+]/g, '')) + '">' + esc(c.phone) + '</a></div>' : '') +
+      (c.email ? '<div style="margin-top:4px">✉️ <a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a></div>' : '') +
+      (c.note ? '<div class="sub">📝 ' + esc(c.note) + '</div>' : '') + '</div>').join('') || '<div class="empty">Keine Kontakte.</div>');
+}
+
+/* Abgleich */
+function zeigeSync(m) {
+  const statusPill = s => '<span class="pill ' + (s === 'übernommen' ? 'green' : s === 'teilweise' ? 'orange' : 'red') + '">' + esc(s) + '</span>';
+  let h = '<h2>Abgleich</h2><div class="card">';
+  if (!cloudMoeglich) h += '<div class="sub">Die OneDrive-Verbindung funktioniert nur über die Internet-Adresse (https). Hier geht nur der Datei-Weg unten.</div>';
+  else if (cloudAngemeldet()) h += '<div class="title">Mit OneDrive verbunden</div><div class="sub">Ordner: OneDrive › Apps › Ersatzteile › Werkzeugausstattung</div>' + (cloudFehler ? '<div class="sub low">' + esc(cloudFehler) + '</div>' : '') + '<div class="actions" style="justify-content:flex-start"><button class="primary" data-act="sync">Jetzt abgleichen</button><button data-act="abmelden">Trennen</button></div>';
+  else h += '<div class="title">OneDrive verbinden</div><div class="sub">Mit deinem privaten Microsoft-Konto anmelden (wie bei den Ersatzteilen). Die Seite sieht nur den Ordner Apps › Ersatzteile.</div>' + (cloudFehler ? '<div class="sub low">' + esc(cloudFehler) + '</div>' : '') + '<div class="actions" style="justify-content:flex-start"><button class="primary" data-act="anmelden">Bei Microsoft anmelden</button></div>';
+  h += '<div class="sub" style="margin-top:8px">Datenstand vom PC: ' + (stand ? fmtZeit(stand.generated_at) : 'keiner') + '</div></div>';
+  h += '<h3>Änderungen auf diesem Gerät (' + offen.length + ')</h3>' + (offen.length ? offen.slice().reverse().map(c => '<div class="card pending"><div class="title">' + esc(c.summary) + '</div><div class="sub">' + fmtZeit(c.created_at) + ' · ' + (c.sent ? 'an OneDrive übergeben, wartet auf PC' : 'noch nicht übertragen') + '</div><div class="actions" style="justify-content:flex-start;margin-top:6px"><button class="danger" data-verwerfen="' + esc(c.id) + '">Verwerfen</button></div></div>').join('') : '<div class="muted">Keine offenen Änderungen.</div>');
+  const ergebnisse = (stand?.changes || []).slice(0, 40);
+  h += '<h3 style="margin-top:18px">Vom PC verarbeitet</h3>' + (ergebnisse.length ? ergebnisse.map(c => '<div class="card"><div class="title">' + esc(c.summary || c.kind) + '</div><div>' + statusPill(c.status) + '<span class="pill">' + esc(c.device) + '</span><span class="pill">' + fmtZeit(c.received_at) + '</span></div><div class="sub">' + esc(c.message) + '</div></div>').join('') : '<div class="muted">Noch nichts.</div>');
+  h += '<h3 style="margin-top:18px">Ohne Anmeldung (Datei-Weg)</h3><div class="card"><div class="sub">Datenstand öffnen: OneDrive › Apps › Ersatzteile › Werkzeugausstattung › Werkzeug-Stand.json<br>Änderungen sichern: in denselben Ordner unter „Aenderungen“ speichern.</div><div class="actions" style="justify-content:flex-start"><button data-act="dateiOeffnen">Datenstand öffnen</button><button data-act="dateiSichern"' + (offen.some(c => !c.sent) ? '' : ' disabled') + '>Änderungen als Datei sichern</button></div></div>';
+  m.innerHTML = h;
+}
+
+/* ---------- Ereignisse ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tab],[data-kit],[data-pos],[data-act],[data-modus],[data-device],[data-devtyp],[data-verwerfen],[data-close]');
+  if (!t) return;
+  const ds = t.dataset;
+  if (ds.close !== undefined) { $('#dlg').close(); return; }
+  if (ds.tab) { tab = ds.tab; if (tab !== 'kits') { kitAuswahl = null; zaehlen = null; } window.scrollTo(0, 0); alles(); return; }
+  if (ds.kit) { kitAuswahl = Number(ds.kit); filter.kit = ''; filter.kitModus = 'alle'; window.scrollTo(0, 0); zeige(); return; }
+  if (ds.pos && !zaehlen) { positionBearbeiten(Number(ds.pos)); return; }
+  if (ds.modus) { filter.kitModus = ds.modus; zeige(); return; }
+  if (ds.devtyp) { filter.devType = ds.devtyp; zeige(); return; }
+  if (ds.device) { geraetZeigen(Number(ds.device)); return; }
+  if (ds.verwerfen) { if (confirm('Diese Änderung verwerfen?' + (offen.find(c => c.id === ds.verwerfen)?.sent ? '\n\nSie wurde bereits übertragen; der PC kann sie trotzdem noch übernehmen.' : ''))) { offen = offen.filter(c => c.id !== ds.verwerfen); merken(); alles(); } return; }
+  const a = ds.act;
+  if (a === 'kitZurueck') { kitAuswahl = null; zaehlen = null; zeige(); }
+  else if (a === 'zStart') { zaehlen = { kit: kitAuswahl, day: heute(), werte: {} }; filter.kitModus = 'alle'; zeige(); }
+  else if (a === 'zAbbrechen') { if (!Object.values(zaehlen.werte).some(v => v !== '') || confirm('Eingetragene Mengen verwerfen?')) { zaehlen = null; zeige(); } }
+  else if (a === 'zFuellen') { const k = kitsAnsicht().find(x => x.kit === zaehlen.kit); document.querySelectorAll('[data-zaehl]').forEach(f => { const i = k.items.find(x => x.id === Number(f.dataset.zaehl)); if (f.value === '' && i && i.qty != null) { f.value = i.qty; zaehlen.werte[i.id] = String(i.qty); } }); $('#zAnzahl').textContent = Object.values(zaehlen.werte).filter(v => v !== '').length + ' erfasst'; }
+  else if (a === 'zSpeichern') zaehlenSpeichern();
+  else if (a === 'oBuchen') ordersBuchen();
+  else if (a === 'anmelden') anmelden(false);
+  else if (a === 'abmelden') abmelden();
+  else if (a === 'sync') abgleich().then(n => toast(cloudFehler || (n ? 'Neuer Stand geladen.' : 'Alles aktuell.')));
+  else if (a === 'dateiOeffnen') { $('#fileStand').value = ''; $('#fileStand').click(); }
+  else if (a === 'dateiSichern') aenderungenAlsDatei();
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.filter) { filter[t.dataset.filter] = t.value; const pos = t.selectionStart; zeige(); const n = document.querySelector('[data-filter="' + t.dataset.filter + '"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch {} } }
+  else if (t.dataset.zaehl && zaehlen) { zaehlen.werte[t.dataset.zaehl] = t.value.trim(); $('#zAnzahl').textContent = Object.values(zaehlen.werte).filter(v => v !== '').length + ' erfasst'; }
+  else if (t.id === 'zDatum' && zaehlen) zaehlen.day = t.value;
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.order) { t.checked ? wahlOrders.add(Number(t.dataset.order)) : wahlOrders.delete(Number(t.dataset.order)); const b = document.querySelector('[data-act="oBuchen"]'); if (b) { b.disabled = !wahlOrders.size; b.textContent = wahlOrders.size + ' als geliefert buchen'; } }
+});
+$('#syncBtn').addEventListener('click', () => abgleich().then(n => toast(cloudFehler || (n ? 'Neuer Stand geladen.' : 'Alles aktuell.'))));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cloudAngemeldet()) abgleich(); });
+window.addEventListener('online', () => { if (cloudAngemeldet()) abgleich(); });
+
+(async function start() {
+  laden();
+  if (cloudMoeglich) await ruecksprung();
+  if (!stand) tab = 'sync';
+  alles();
+  if (cloudMoeglich && cloudAngemeldet()) abgleich();
+})();
+</script>
+</body>
+</html>
