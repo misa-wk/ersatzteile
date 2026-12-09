@@ -89,6 +89,9 @@ table.invtab td.zahl, table.invtab th.zahl { text-align:right; white-space:nowra
 table.invtab input.menge { width:90px; text-align:right; padding:5px 6px; font-size:15px; border:1px solid var(--linie); border-radius:6px; }
 table.invtab tr.fehlt td { background:#fff4d6; }
 table.invtab tr.abw td { background:#fde8ea; }
+table.invtab input.txt { width:100%; min-width:110px; padding:5px 6px; font-size:14px; border:1px solid var(--linie); border-radius:6px; box-sizing:border-box; }
+table.invtab input.unsicher { background:#fff4d6; border-color:#e0a800; }
+table.invtab tr.aus td { opacity:.45; }
 .unterschrift { border:1px dashed #999; border-radius:8px; background:#fff; touch-action:none; width:100%; max-width:520px; height:170px; display:block; }
 .reihe { display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end; margin-top:14px; }
 .box { border:1px solid var(--linie); border-radius:10px; padding:12px; margin-top:14px; }
@@ -143,6 +146,7 @@ table.liste td.aktionen .btn { margin-left:6px; }
     <input type="search" id="suche" placeholder="Suchen: Artikelnummer, Bezeichnung, Auftrag, Kran …" autocomplete="off">
     <label><input type="checkbox" id="nurBestand"> nur mit Bestand</label>
     <button class="btn primaer" id="btnNeu">＋ Neuer Artikel</button>
+    <button class="btn" id="btnUmlag">Umlagerungsschein einlesen</button>
     <button class="btn" id="btnInventur">Inventur-PDF einlesen</button>
     <button class="btn" id="btnInventuren">Inventuren</button>
   </div>
@@ -169,6 +173,7 @@ table.liste td.aktionen .btn { margin-left:6px; }
 <section id="inventuransicht" class="inv" hidden></section>
 <div id="druck"></div>
 <input type="file" id="dateiPdf" accept="application/pdf,.pdf" hidden>
+<input type="file" id="dateiUmlag" accept="application/pdf,.pdf" hidden>
 <input type="file" id="dateiJson" hidden>
 
 <script>
@@ -342,16 +347,25 @@ async function ordnerVerbinden() {
     const h = await window.showDirectoryPicker({ id:'ersatzteile', mode:'readwrite' });
     let vorhanden = true;
     try { await h.getFileHandle(DATENDATEI); } catch { vorhanden = false; }
-    if (!vorhanden && !confirm('In diesem Ordner liegt keine "' + DATENDATEI + '".\nBitte den Ordner "Ersatzteile Vito" in OneDrive wählen.\n\nTrotzdem diesen Ordner verwenden und die Datei dort neu anlegen?')) return;
+    if (!vorhanden && !confirm('In diesem Ordner liegt keine "' + DATENDATEI + '".\nBitte in OneDrive den Ordner Apps › Ersatzteile wählen.\n\nTrotzdem diesen Ordner verwenden und die Datei dort neu anlegen?')) return;
     ordner = h; await idbSet('ordner', h); ordnerBereit = true;
     if (vorhanden) await ausOrdnerLaden(); else await inOrdnerSpeichern();
     alles(); toast('Mit OneDrive-Ordner verbunden.');
   } catch (e) { if (e.name !== 'AbortError') alert('Ordner konnte nicht verbunden werden: ' + e.message); }
 }
+// Verbundener Ordner enthält die Daten-Datei nicht (mehr), z. B. nach dem Umzug → Verbindung vergessen
+async function ordnerVergessen(grund) {
+  ordner = null; ordnerBereit = false; await idbSet('ordner', null);
+  alles();
+  if (grund) alert(grund);
+}
 async function zugriffErneuern() {
   try {
-    if ((await ordner.requestPermission({ mode:'readwrite' })) === 'granted') { ordnerBereit = true; await ausOrdnerLaden(); alles(); }
-  } catch (e) { alert('Zugriff nicht möglich: ' + e.message); }
+    if ((await ordner.requestPermission({ mode:'readwrite' })) !== 'granted') return;
+    try { await ordner.getFileHandle(DATENDATEI); }
+    catch { await ordnerVergessen('Im bisher verbundenen Ordner „' + ordner.name + '“ liegt keine ' + DATENDATEI + ' mehr.\n\nBitte jetzt auf „Ordner verbinden“ klicken und in OneDrive den Ordner Apps › Ersatzteile wählen.'); return; }
+    ordnerBereit = true; await ausOrdnerLaden(); alles();
+  } catch (e) { ordnerBereit = false; alles(); alert('Zugriff nicht möglich: ' + e.message); }
 }
 async function start() {
   // 1. Arbeitskopie im Browser
@@ -361,7 +375,13 @@ async function start() {
     const h = await idbGet('ordner');
     if (h) {
       ordner = h;
-      try { if ((await h.queryPermission({ mode:'readwrite' })) === 'granted') { ordnerBereit = true; await ausOrdnerLaden(); } } catch (e) { console.warn(e); }
+      try {
+        if ((await h.queryPermission({ mode:'readwrite' })) === 'granted') {
+          let vorhanden = true; try { await h.getFileHandle(DATENDATEI); } catch { vorhanden = false; }
+          if (vorhanden) { ordnerBereit = true; await ausOrdnerLaden(); }
+          else { ordner = null; await idbSet('ordner', null); }   // alter Ordner ohne Daten → neu verbinden lassen
+        }
+      } catch (e) { console.warn(e); ordnerBereit = false; }
     }
   }
   if (!daten) daten = leereDaten();
@@ -378,7 +398,8 @@ async function start() {
 window.addEventListener('focus', async () => {
   // Am PC: Änderungen von Handy/iPad (über OneDrive synchronisiert) automatisch übernehmen
   if (!ordnerBereit) return;
-  try { if (await ausOrdnerLaden()) { alles(); toast('Änderungen aus OneDrive übernommen.'); } } catch (e) { console.warn(e); }
+  try { if (await ausOrdnerLaden()) { alles(); toast('Änderungen aus OneDrive übernommen.'); } }
+  catch (e) { console.warn(e); if (e.name === 'NotFoundError') await ordnerVergessen('Im verbundenen Ordner liegt keine ' + DATENDATEI + ' mehr.\nBitte den Ordner Apps › Ersatzteile neu verbinden.'); }
 });
 
 /* ---------- Direkte OneDrive-Verbindung (Handy/iPad) ----------
@@ -558,8 +579,8 @@ function zeigeStatus() {
 function zeigeHinweise() {
   const h = $('#hinweise'); let html = '';
   if (kannOrdner && !ordnerBereit) {
-    if (ordner) html += `<div class="hinweis"><span class="text">Zugriff auf den OneDrive-Ordner bestätigen, damit Änderungen direkt in <b>${DATENDATEI}</b> gespeichert werden.</span><button class="btn primaer" onclick="zugriffErneuern()">Zugriff erlauben</button></div>`;
-    else html += `<div class="hinweis"><span class="text">Einmalig den OneDrive-Ordner <b>Firma › Ersatzteile Vito</b> verbinden. Danach werden alle Änderungen automatisch dort gespeichert.</span><button class="btn primaer" onclick="ordnerVerbinden()">Ordner verbinden</button></div>`;
+    if (ordner) html += `<div class="hinweis"><span class="text">Zugriff auf den OneDrive-Ordner <b>${esc(ordner.name)}</b> bestätigen, damit Änderungen direkt in <b>${DATENDATEI}</b> gespeichert werden.</span><button class="btn primaer" onclick="zugriffErneuern()">Zugriff erlauben</button><button class="btn" onclick="ordnerVerbinden()">Anderen Ordner wählen</button></div>`;
+    else html += `<div class="hinweis"><span class="text">Einmalig den OneDrive-Ordner <b>Apps › Ersatzteile</b> verbinden. Danach werden alle Änderungen automatisch dort gespeichert.</span><button class="btn primaer" onclick="ordnerVerbinden()">Ordner verbinden</button></div>`;
   }
   if (cloudMoeglich && cloudAngemeldet()) {
     if (cloudFehler) html += `<div class="hinweis"><span class="text">${esc(cloudFehler)}</span><button class="btn primaer" onclick="${/anmelden/.test(cloudFehler) ? 'cloudAnmelden()' : 'cloudAbgleich()'}">${/anmelden/.test(cloudFehler) ? 'Anmelden' : 'Erneut versuchen'}</button></div>`;
@@ -732,7 +753,7 @@ $('#btnNeu').onclick = () => bearbeiten(null);
 /* ---------- Menü ---------- */
 $('#btnMenue').onclick = () => {
   const d = dialog(`<h2>Daten</h2><div class="inhalt">
-    <p class="klein">Programm und Daten liegen in OneDrive (Firma › Ersatzteile Vito). ${ordnerBereit ? 'Dieses Gerät speichert direkt in die Datei.' : (kannOrdner ? 'Ordner noch nicht verbunden.' : 'Auf diesem Gerät wird über „Daten-Datei öffnen / sichern“ mit OneDrive abgeglichen.')}</p>
+    <p class="klein">Die Daten liegen in OneDrive › Apps › Ersatzteile. ${ordnerBereit ? 'Dieses Gerät speichert direkt in die Datei.' : (kannOrdner ? 'Ordner noch nicht verbunden.' : 'Auf diesem Gerät wird über „Daten-Datei öffnen / sichern“ mit OneDrive abgeglichen.')}</p>
     <div style="display:grid;gap:8px">
       ${kannOrdner ? '<button class="btn" id="mOrdner">OneDrive-Ordner verbinden …</button>' : ''}
       ${cloudMoeglich ? (cloudAngemeldet() ? '<button class="btn" id="mCloud">OneDrive-Verbindung trennen</button>' : '<button class="btn primaer" id="mCloud">Mit OneDrive verbinden …</button>') : ''}
@@ -874,7 +895,8 @@ function textAusInhalt(s, fonts, items) {
     stack = [];
   }
 }
-async function pdfTextZeilen(buf) {
+// roh = true: je Seite { items:[{x,y,text,size}], breite, hoehe, bild:Uint8Array(JPEG)|null } statt fertiger Zeilen
+async function pdfTextZeilen(buf, roh) {
   const obj = await pdfObjekte(buf);
   const get = n => obj.get(n);
   const fontInfo = n => {
@@ -920,7 +942,14 @@ async function pdfTextZeilen(buf) {
       const refs = c ? refsIn(c[1]) : [];
       const teile = refs.map(r => get(r)).filter(o => o && o.stream).map(o => latin1(o.stream)).join('\n');
       textAusInhalt(teile, sei.fonts, items);
-      ergebnis.push(zeilenBauen(items));
+      if (roh) {
+        const mb = /\/MediaBox\s*\[\s*([\d.\-]+)\s+([\d.\-]+)\s+([\d.\-]+)\s+([\d.\-]+)/.exec(sei.o.dict) || [0, 0, 0, 595, 842];
+        // Eingescanntes Seitenbild (JPEG) suchen
+        let bild = null;
+        const xo = /\/XObject\s*<<([\s\S]*?)>>/.exec(sei.o.dict);
+        for (const r of xo ? refsIn(xo[1]) : []) { const b = get(r); if (b && b.stream && /\/Subtype\s*\/Image/.test(b.dict) && /DCTDecode/.test(b.dict)) { bild = b.stream; break; } }
+        ergebnis.push({ items, breite: +mb[3] - +mb[1], hoehe: +mb[4] - +mb[2], bild });
+      } else ergebnis.push(zeilenBauen(items));
     }
   } else {
     // Ersatz: alle Inhaltsströme der Reihe nach, alle Zeichentabellen zusammengeführt
@@ -991,6 +1020,200 @@ $('#dateiPdf').addEventListener('change', async e => {
     if (fehlend.length) fehlendeAbfragen(fehlend);
   } catch (err) { console.error(err); alert('Die Inventur-PDF konnte nicht gelesen werden.\n\n' + err.message); }
 });
+
+/* =====================================================================
+   Umlagerungsschein (eingescannte PDF) einlesen
+   Der Scanner legt eine Texterkennung über das Bild. Material-Nr. und
+   Positionen kommen aus dieser Textschicht, die Mengen (zwischen den
+   Haken) und Belegnummer/Datum werden zusätzlich direkt aus dem Bild gelesen.
+   ===================================================================== */
+const leinwand = (w, h) => typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width:w, height:h });
+const umlTpl = new Map();
+function umlMuster(text, px, fett) {   // gedrucktes Zeichenmuster als Schwarz/Weiß-Maske
+  const key = text + '|' + px + '|' + fett; if (umlTpl.has(key)) return umlTpl.get(key);
+  const c = leinwand(Math.ceil(px * text.length + 10), Math.ceil(px * 1.5)); const g = c.getContext('2d', { willReadFrequently:true });
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; g.font = (fett ? 'bold ' : '') + px + 'px Arial, Helvetica, "Liberation Sans", sans-serif';
+  g.fillText(text, 2, Math.round(px * 1.15));
+  const d = g.getImageData(0, 0, c.width, c.height).data; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4] < 128) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const w = x1 - x0 + 1, h = y1 - y0 + 1; const m = new Uint8Array(w * h); let ink = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[((y + y0) * c.width + x + x0) * 4] < 128) { m[y * w + x] = 1; ink++; }
+  const t = { w, h, m, ink }; umlTpl.set(key, t); return t;
+}
+function umlBand(bmp, x0, y0, w, h, schwelle) {   // Bildausschnitt als Maske (1 = dunkler als schwelle)
+  x0 = Math.max(0, x0); y0 = Math.max(0, y0);
+  const c = leinwand(w, h); const g = c.getContext('2d', { willReadFrequently:true }); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  g.drawImage(bmp, x0, y0, w, h, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data;
+  const m = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) m[i] = d[i * 4] < schwelle ? 1 : 0; return { w, h, m };
+}
+// Übereinstimmung (Schnitt / Vereinigung) eines Musters mit dem Bereich [a,e) × [oben,unten) des Bandes
+function umlPasst(d, t, a, e, oben, unten, ox, oy) {
+  let schnitt = 0, verein = 0;
+  for (let y = oben; y < unten; y++) { if (y < 0 || y >= d.h) continue;
+    for (let x = Math.min(a, ox); x < Math.max(e, ox + t.w); x++) { if (x < 0 || x >= d.w) continue;
+      const v = x >= a && x < e ? d.m[y * d.w + x] : 0; const tx = x - ox, ty = y - oy;
+      const tv = tx >= 0 && tx < t.w && ty >= 0 && ty < t.h ? t.m[ty * t.w + tx] : 0;
+      if (v || tv) { verein++; if (v && tv) schnitt++; } } }
+  return schnitt / (verein || 1);
+}
+function umlZeichen(d, a, e, oben, unten, px, zeichen, fettListe) {
+  let best = null;
+  for (const fett of fettListe) for (const z of zeichen) { const t = umlMuster(z, px, fett);
+    for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) { const s = umlPasst(d, t, a, e, oben - 3, unten + 3, e - t.w + dx, unten - t.h + dy); if (!best || s > best.s) best = { z, s }; } }
+  return best;
+}
+// Menge einer Zeile: "ST" suchen, dann Ziffern links davon von rechts nach links lesen (Haken davor wird ignoriert)
+function umlMengeLesen(bmp, k, seite, yPt) {
+  const yb = Math.round((seite.hoehe - yPt) * k); const x0 = Math.round(seite.breite * 0.42 * k), x1 = Math.round(seite.breite * 0.64 * k);
+  const bh = Math.round(21.5 * k), by = yb - Math.round(16 * k);
+  const b = umlBand(bmp, x0, by, x1 - x0, bh, 150);
+  let st = null;
+  for (let px = Math.round(k * 8.5); px <= Math.round(k * 13.5); px += Math.max(1, Math.round(k * 0.7))) { const t = umlMuster('ST', px, true);
+    for (let oy = 0; oy <= b.h - t.h; oy++) for (let ox = 0; ox <= b.w - t.w; ox++) {
+      let hit = 0, extra = 0; for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) { const v = b.m[(oy + y) * b.w + ox + x]; if (t.m[y * t.w + x]) { if (v) hit++; } else if (v) extra++; }
+      const s = hit / t.ink - 0.5 * extra / (t.w * t.h); if (!st || s > st.s) st = { s, px, ox, oy, t }; } }
+  if (!st || st.s < 0.6) return { menge:null, sicher:false };
+  const px = st.px, unten = st.oy + st.t.h, oben = unten - st.t.h;
+  const d = umlBand(bmp, x0, by, x1 - x0, bh, 70);   // nur kräftig gedruckte Tinte (Bleistift-Haken fallen weg)
+  const sp = []; for (let x = 0; x < st.ox - 2; x++) { let c = 0; for (let y = oben + 1; y < unten - 1; y++) c += d.m[y * d.w + x]; sp.push(c); }
+  const dw = umlMuster('0', px, true).w; const ziff = []; let x = sp.length - 1, leer = 0;
+  while (x >= 0 && ziff.length < 4) {
+    if (!sp[x]) { x--; leer++; if (ziff.length && leer > px * 0.5) break; if (!ziff.length && leer > px * 1.2) break; continue; }
+    const e = x + 1; let a = x; while (a > 0 && sp[a - 1]) a--;
+    if (e - a > dw * 1.25) a = e - Math.round(dw * 1.05);   // klebt am Haken: nur eine Ziffernbreite nehmen
+    const z = umlZeichen(d, a, e, oben, unten, px, '0123456789', [true]);
+    if (!z || z.s < 0.45) break;
+    ziff.unshift(z); x = a - 1; leer = 0;
+  }
+  if (!ziff.length) return { menge:null, sicher:false };
+  return { menge:+ziff.map(z => z.z).join(''), sicher:ziff.every(z => z.s >= 0.6) };
+}
+// Ziffernfolge (z. B. Belegnummer / Datum) an einer Textstelle aus dem Bild lesen
+function umlFolgeLesen(bmp, k, seite, xPt, yPt, breitePt) {
+  const yb = Math.round((seite.hoehe - yPt) * k); const x0 = Math.round((xPt - 3) * k);
+  const oben0 = Math.round(14 * k), d = umlBand(bmp, x0, yb - oben0, Math.round(breitePt * k), Math.round(18.5 * k), 110);
+  const zs = []; for (let y = 0; y < d.h; y++) { let c = 0; for (let x = 0; x < d.w; x++) c += d.m[y * d.w + x]; zs.push(c); }
+  let u = oben0; while (u < d.h - 1 && zs[u] > 0) u++; while (u > 0 && !zs[u - 1]) u--; let o = u - 1; while (o > 0 && zs[o - 1] > 0) o--;
+  const hoehe = u - o; if (hoehe < 4) return '';
+  const sp = []; for (let x = 0; x < d.w; x++) { let c = 0; for (let y = o; y < u; y++) c += d.m[y * d.w + x]; sp.push(c); }
+  let s = '', x = 0;
+  while (x < d.w) { if (!sp[x]) { x++; continue; } const a = x; while (x < d.w && sp[x]) x++; const e = x;
+    let h0 = 1e9, h1 = -1; for (let y = Math.max(0, o - 2); y < Math.min(d.h, u + 2); y++) for (let xx = a; xx < e; xx++) if (d.m[y * d.w + xx]) { if (y < h0) h0 = y; if (y > h1) h1 = y; }
+    const hh = h1 - h0 + 1; if (hh < hoehe * 0.6) { s += hh < hoehe * 0.3 ? '.' : '?'; continue; }
+    const z = umlZeichen(d, a, e, o, u, Math.round(hoehe / 0.72), '0123456789/', [false, true]);
+    s += z && z.s > 0.45 ? z.z : '?'; }
+  return s;
+}
+const umlIsoDatum = s => { const m = /(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(s || ''); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
+
+async function umlagerungLesen(datei) {
+  const seiten = await pdfTextZeilen(await datei.arrayBuffer(), true);
+  if (!seiten.length || !seiten.some(s => s.items.length)) throw new Error('In der PDF wurde kein Text gefunden. Bitte beim Scannen „durchsuchbare PDF“ (Texterkennung) einstellen.');
+  const belegKand = [], datumKand = []; const positionen = [];
+  for (const seite of seiten) {
+    let bmp = null, k = 0;
+    if (seite.bild) { try { bmp = await createImageBitmap(new Blob([seite.bild], { type:'image/jpeg' })); k = bmp.width / seite.breite; } catch { bmp = null; } }
+    const items = seite.items;
+    // Kopf: Textschicht ...
+    const alle = items.slice().sort((a, b) => b.y - a.y || a.x - b.x).map(i => i.text).join(' ').replace(/\s+/g, '');
+    for (const m of alle.matchAll(/(?:Belegnummer\/Datum:|Umlagerungsschein:)(\d{10})/g)) belegKand.push(m[1]);
+    for (const m of alle.matchAll(/Datum:(?:\d{10}\D{0,3})?(\d{1,2}\.\d{1,2}\.\d{4})/g)) datumKand.push(umlIsoDatum(m[1]));
+    // ... und Bild (rechts neben dem Wort „Belegnummer“ bzw. „Umlagerungsschein:“)
+    if (bmp) for (const lab of items.filter(i => /Belegnummer|Umlagerungsschein:/.test(i.text))) {
+      const rechts = items.filter(i => Math.abs(i.y - lab.y) < 4 && i.x > lab.x && /\d{3}/.test(i.text)).sort((a, b) => a.x - b.x)[0];
+      if (!rechts) continue;
+      const s = umlFolgeLesen(bmp, k, seite, rechts.x, rechts.y, 140);
+      const b = /(\d{10})/.exec(s); if (b) belegKand.push(b[1], b[1]);   // Bild zählt doppelt
+      const d = umlIsoDatum(s); if (d) datumKand.push(d, d);
+    }
+    // Positionen: 8-stellige Materialnummer in der Spalte „Material“
+    const mats = items.filter(i => { const t = i.text.trim(); return /^[13]\d{7}$/.test(t) && i.x > seite.breite * 0.13 && i.x < seite.breite * 0.3; }).sort((a, b) => b.y - a.y);
+    for (const mi of mats) {
+      let artnr = mi.text.trim(), sicherNr = true;
+      if (bmp) { const s = umlFolgeLesen(bmp, k, seite, mi.x, mi.y, 60); const bild = /\d{8}/.exec(s); if (bild && bild[0] !== artnr) { if (artikelZuNr(bild[0]).length && !artikelZuNr(artnr).length) artnr = bild[0]; sicherNr = false; } }
+      // Bezeichnung: erste Zeile unter der Materialnummer, die nach Text aussieht (Haken-Zeilen überspringen)
+      const bezTeile = items.filter(i => i.y < mi.y - 4 && i.y > mi.y - 30 && i.x > seite.breite * 0.13 && i.x < seite.breite * 0.75 && /[A-Za-zÄÖÜäöüß0-9]{2}/.test(i.text)).sort((a, b) => b.y - a.y);
+      let bez = '';
+      for (const it of bezTeile) {
+        const zeile = items.filter(i => Math.abs(i.y - it.y) < 4 && i.x > seite.breite * 0.13 && i.x < seite.breite * 0.75 && /[A-Za-zÄÖÜäöüß0-9]/.test(i.text) && !(i.text.trim().length <= 4 && /["'\/\\{]/.test(i.text))).sort((a, b) => a.x - b.x).map(i => i.text.trim()).join(' ');
+        if ((zeile.match(/[A-Za-zÄÖÜäöüß]/g) || []).length >= 5) { bez = zeile.replace(/\s+/g, ' ').replace(/[^A-Za-zÄÖÜäöüß0-9+)\]]+$/, '').trim(); break; }
+      }
+      const pos = items.filter(i => Math.abs(i.y - mi.y) < 6 && i.x < mi.x && /^\s*\d{1,3}\s*$/.test(i.text)).map(i => +i.text.trim())[0] || '';
+      const m = bmp ? umlMengeLesen(bmp, k, seite, mi.y) : { menge:null, sicher:false };
+      positionen.push({ pos, artnr, sicherNr, bez, menge:m.menge, sicher:m.sicher });
+    }
+    if (bmp && bmp.close) bmp.close();
+  }
+  const haeufigst = l => { const c = new Map(); l.filter(Boolean).forEach(v => c.set(v, (c.get(v) || 0) + 1)); return [...c.entries()].sort((a, b) => b[1] - a[1])[0]; };
+  const bel = haeufigst(belegKand), dat = haeufigst(datumKand);
+  // fehlende Positionsnummern ergänzen (Umlagerung zählt 1, 3, 5 …)
+  positionen.forEach((p, i) => { if (!p.pos) p.pos = i * 2 + 1; });
+  return { beleg: bel ? bel[0] : '', belegSicher: !!bel && new Set(belegKand).size === 1, datum: dat ? dat[0] : '', datumSicher: !!dat && new Set(datumKand).size === 1, positionen, dateiname: datei.name };
+}
+
+$('#btnUmlag').onclick = () => { $('#dateiUmlag').value = ''; $('#dateiUmlag').click(); };
+$('#dateiUmlag').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const warte = dialog(`<h2>Umlagerungsschein</h2><div class="inhalt"><p>Lese „${esc(f.name)}“ … das dauert ein paar Sekunden.</p></div>`, true);
+  await new Promise(r => setTimeout(r, 50));
+  try {
+    const u = await umlagerungLesen(f);
+    warte.zu();
+    if (!u.positionen.length) throw new Error('Es wurden keine Positionen mit 8-stelliger Materialnummer gefunden.');
+    umlagerungDialog(u);
+  } catch (err) { warte.zu(); console.error(err); alert('Der Umlagerungsschein konnte nicht gelesen werden.\n\n' + err.message); }
+});
+
+function umlagerungDialog(u) {
+  const d = dialog(`<h2>Umlagerungsschein übernehmen</h2><div class="inhalt">
+    <div class="reihe" style="margin-top:0">
+      <label>Belegnummer (→ Auftrag)<br><input id="uBeleg" class="${u.belegSicher ? '' : 'unsicher'}" value="${esc(u.beleg)}" inputmode="numeric" style="padding:6px;font-size:15px;width:150px"></label>
+      <label>Datum<br><input id="uDatum" type="date" class="${u.datumSicher ? '' : 'unsicher'}" value="${esc(u.datum || heute())}" style="padding:6px;font-size:15px"></label>
+    </div>
+    <p class="klein">Bitte die Mengen mit dem Papier vergleichen. <span style="background:#fff4d6;padding:0 4px;border:1px solid #e0a800;border-radius:4px">Gelb</span> = nicht sicher erkannt. Vorhandene Artikel bekommen einen Zugang ins Lager, neue werden angelegt.</p>
+    <div class="tabwrap"><table class="invtab"><thead><tr><th>✓</th><th>Pos</th><th>Material</th><th>Bezeichnung</th><th class="zahl">Menge</th><th>Status</th></tr></thead><tbody>
+    ${u.positionen.map((p, i) => { const a = artikelZuNr(p.artnr)[0]; return `<tr data-i="${i}">
+      <td><input type="checkbox" data-nimm="${i}" checked></td><td>${esc(p.pos)}</td>
+      <td><input class="txt${p.sicherNr ? '' : ' unsicher'}" data-nr="${i}" value="${esc(p.artnr)}" inputmode="numeric" style="width:105px;min-width:0"></td>
+      <td><input class="txt" data-bez="${i}" value="${esc(a ? bezeichnungVoll(a) : p.bez)}"${a ? ' disabled' : ''}></td>
+      <td class="zahl"><input class="menge${p.sicher ? '' : ' unsicher'}" data-m="${i}" inputmode="decimal" value="${p.menge === null ? '' : p.menge}"> ST</td>
+      <td data-st="${i}"></td></tr>`; }).join('')}
+    </tbody></table></div>
+  </div><div class="fuss"><button class="btn" id="uAbbr">Abbrechen</button><button class="btn primaer" id="uOk">Übernehmen</button></div>`);
+  const el = d.el;
+  const status = i => { const nr = el.querySelector(`[data-nr="${i}"]`).value.trim(); const a = artikelZuNr(nr)[0]; const bez = el.querySelector(`[data-bez="${i}"]`);
+    el.querySelector(`[data-st="${i}"]`).innerHTML = a ? `vorhanden<br><span class="klein">Bestand ${esc(zahlDe(summe(a, 'lager')))}</span>` : '<b style="color:var(--rot)">neu anlegen</b>';
+    if (a) { bez.value = bezeichnungVoll(a); bez.disabled = true; } else if (bez.disabled) { bez.disabled = false; bez.value = u.positionen[i].bez; } };
+  u.positionen.forEach((p, i) => status(i));
+  el.querySelectorAll('[data-nr]').forEach(inp => inp.addEventListener('input', () => status(+inp.dataset.nr)));
+  el.querySelectorAll('[data-nimm]').forEach(c => c.onchange = () => c.closest('tr').classList.toggle('aus', !c.checked));
+  el.querySelectorAll('input.unsicher').forEach(inp => inp.addEventListener('input', () => inp.classList.remove('unsicher')));
+  el.querySelector('#uAbbr').onclick = () => d.zu();
+  el.querySelector('#uOk').onclick = () => {
+    const beleg = el.querySelector('#uBeleg').value.trim(); const datum = el.querySelector('#uDatum').value || heute();
+    const zeilen = [];
+    for (let i = 0; i < u.positionen.length; i++) {
+      if (!el.querySelector(`[data-nimm="${i}"]`).checked) continue;
+      const nr = el.querySelector(`[data-nr="${i}"]`).value.trim(); const mInp = el.querySelector(`[data-m="${i}"]`); const m = zahlLesen(mInp.value);
+      if (!nr) { alert(`Pos ${u.positionen[i].pos}: Materialnummer fehlt.`); return; }
+      if (isNaN(m) || m <= 0) { alert(`Pos ${u.positionen[i].pos} (${nr}): bitte eine gültige Menge eintragen.`); mInp.focus(); return; }
+      zeilen.push({ nr, menge:m, bez:el.querySelector(`[data-bez="${i}"]`).value.trim() });
+    }
+    if (!zeilen.length) { alert('Keine Position ausgewählt.'); return; }
+    if (beleg && daten.artikel.some(a => (a.buchungen || []).some(b => b.auftrag === beleg))) {
+      if (!confirm(`Zur Belegnummer ${beleg} gibt es schon Einträge. Wurde der Schein schon übernommen?\n\nTrotzdem noch einmal übernehmen?`)) return;
+    }
+    let zu = 0, neu = 0;
+    for (const z of zeilen) {
+      const b = { datum, lager:z.menge, schwarz:0, auftrag:beleg, bemerkung:'Umlagerung', kran:'', werknr:'', serie:'', kunde:'' };
+      const a = artikelZuNr(z.nr)[0];
+      if (a) { a.buchungen.push(b); a.geaendert = jetztIso(); zu++; }
+      else { daten.artikel.push({ id:neueId('a'), artnr:z.nr, bezeichnung:z.bez, typ:'', zusatz:[], einheit:'ST', geaendert:jetztIso(), buchungen:[b] }); neu++; }
+    }
+    geaendert(); d.zu(); alles();
+    toast(`Umlagerung ${beleg}: ${zu} Zugänge, ${neu} Artikel neu angelegt.`, 4000);
+  };
+}
 
 function fehlendeAbfragen(fehlend) {
   const d = dialog(`<h2>Artikel nicht in deinen Daten</h2><div class="inhalt">
@@ -1252,7 +1475,7 @@ async function inventurPdfSpeichern() {
     if (ordnerBereit) {
       const od = await ordner.getDirectoryHandle(ORDNER_INVENTUR, { create:true });
       const fh = await od.getFileHandle(name, { create:true }); const w = await fh.createWritable(); await w.write(blob); await w.close();
-      toast('Gespeichert in OneDrive › Ersatzteile Vito › Inventuren › ' + name, 4500);
+      toast('Gespeichert in OneDrive › Apps › Ersatzteile › Inventuren › ' + name, 4500);
       window.open(URL.createObjectURL(blob), '_blank');
     } else if (cloudMoeglich && cloudAngemeldet()) {
       const r = await cloudDateiSchreiben(ORDNER_INVENTUR + '/' + name, blob);
