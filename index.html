@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#e2001a">
+<title>Ersatzteile</title>
+<link rel="icon" type="image/png" href="Ersatzteile.png">
+<link rel="apple-touch-icon" href="Ersatzteile.png">
+<style>
+:root { --rot:#e2001a; --rot2:#b80015; --grau:#5e5e5e; --hell:#f3f3f3; --linie:#d6d6d6; --text:#222; --gruen:#1b7a35; --orange:#c76a00; }
+* { box-sizing:border-box; }
+html,body { margin:0; padding:0; font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif; color:var(--text); background:#fff; font-size:15px; }
+header { background:var(--rot); color:#fff; display:flex; align-items:center; gap:12px; padding:10px 14px; padding-top:max(10px, env(safe-area-inset-top)); position:sticky; top:0; z-index:20; flex-wrap:wrap; }
+header h1 { margin:0; font-size:20px; letter-spacing:.5px; font-weight:700; }
+header .logo { width:30px; height:30px; border-radius:7px; background:#fff; display:inline-flex; align-items:center; justify-content:center; }
+header .spacer { flex:1; }
+header .status { font-size:12px; opacity:.95; text-align:right; }
+.btn { border:1px solid var(--linie); background:#fff; color:var(--text); border-radius:7px; padding:8px 12px; font-size:14px; cursor:pointer; white-space:nowrap; font-family:inherit; }
+.btn:hover { background:var(--hell); }
+.btn.primaer { background:var(--rot); border-color:var(--rot); color:#fff; }
+.btn.primaer:hover { background:var(--rot2); }
+.btn.klein { padding:4px 9px; font-size:13px; }
+.btn.gefahr { color:var(--rot); border-color:var(--rot); }
+.btn:disabled { opacity:.45; cursor:default; }
+header .btn { border-color:rgba(255,255,255,.7); background:transparent; color:#fff; }
+header .btn:hover { background:rgba(255,255,255,.15); }
+.leiste { display:flex; gap:8px; padding:10px 14px; align-items:center; flex-wrap:wrap; border-bottom:1px solid var(--linie); background:var(--hell); position:sticky; top:var(--kopf,52px); z-index:15; }
+.leiste input[type=search] { flex:1 1 220px; min-width:160px; padding:8px 10px; font-size:15px; border:1px solid var(--linie); border-radius:7px; }
+.leiste label { font-size:14px; display:flex; align-items:center; gap:5px; white-space:nowrap; }
+.hinweis { margin:10px 14px; padding:10px 12px; border-radius:8px; background:#fff4d6; border:1px solid #f0d58a; font-size:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.hinweis.ok { background:#e9f6ec; border-color:#b7dfc1; }
+.hinweis.fehler { background:#fde8ea; border-color:#f3b5bd; }
+.hinweis .text { flex:1 1 260px; }
+.tabwrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+table.liste { border-collapse:collapse; width:100%; min-width:980px; }
+table.liste th { position:sticky; top:0; background:#fff; text-align:left; font-size:13px; color:#555; font-weight:600; padding:8px 8px; border-bottom:2px solid var(--rot); cursor:pointer; user-select:none; white-space:nowrap; }
+table.liste > tbody > tr > td { padding:8px 8px; border-bottom:1px solid var(--linie); vertical-align:top; font-size:14px; }
+table.liste tr.zeile { cursor:pointer; }
+table.liste tr.zeile:hover > td { background:#fafafa; }
+table.liste tr.zeile.offen > td { background:#fff1f2; border-bottom-color:#fff1f2; }
+table.liste > tbody > tr > td.zahl, table.liste th.zahl { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+table.liste td.artnr { font-weight:600; white-space:nowrap; }
+table.liste > tbody > tr.zeile > td:first-child, table.liste > thead th:first-child { position:sticky; left:0; z-index:2; }
+table.liste tr.zeile > td:first-child { background:#fff; }
+table.liste tr.zeile.offen > td:first-child { background:#fff1f2; }
+table.liste > thead th:first-child { z-index:3; }
+.null { color:#aaa; }
+.negativ { color:var(--rot); font-weight:600; }
+.pfeil { display:inline-block; width:14px; color:#999; transition:transform .15s; }
+tr.offen .pfeil { transform:rotate(90deg); color:var(--rot); }
+table.liste > tbody > tr.detail > td { background:#fff8f8; padding:6px 12px 14px 34px; border-bottom:2px solid var(--rot); }
+.detailkopf { display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; margin:4px 0 8px; font-size:14px; }
+.detailkopf b { color:#555; font-weight:600; }
+table.buch { border-collapse:collapse; font-size:13px; width:100%; background:#fff; }
+table.buch th { text-align:left; font-weight:600; color:#666; border-bottom:1px solid var(--linie); padding:4px 6px; white-space:nowrap; }
+table.buch td { padding:4px 6px; border-bottom:1px solid #eee; }
+table.buch td.zahl, table.buch th.zahl { text-align:right; }
+.marke { display:inline-block; font-size:11px; padding:1px 6px; border-radius:9px; background:#eee; color:#555; margin-left:6px; vertical-align:1px; }
+.marke.warn { background:#fde8ea; color:var(--rot); }
+.zaehler { font-size:13px; color:#666; padding:8px 14px; }
+/* Dialoge */
+.schleier { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:100; display:flex; align-items:flex-start; justify-content:center; overflow:auto; padding:20px 10px; }
+.dialog { background:#fff; border-radius:12px; width:min(980px, 100%); box-shadow:0 10px 40px rgba(0,0,0,.3); }
+.dialog.schmal { width:min(560px, 100%); }
+.dialog h2 { margin:0; font-size:18px; padding:14px 16px; border-bottom:1px solid var(--linie); display:flex; align-items:center; gap:10px; }
+.dialog .inhalt { padding:14px 16px; }
+.dialog .fuss { padding:12px 16px; border-top:1px solid var(--linie); display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+.dialog .fuss .links { margin-right:auto; }
+.felder { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px 14px; }
+.feld label { display:block; font-size:12px; color:#666; margin-bottom:3px; }
+.feld input, .feld select, .feld textarea, table.edit input { width:100%; padding:7px 8px; font-size:15px; border:1px solid var(--linie); border-radius:6px; font-family:inherit; }
+.feld textarea { min-height:60px; resize:vertical; }
+table.edit { border-collapse:collapse; width:100%; min-width:860px; font-size:13px; }
+table.edit th { text-align:left; font-weight:600; color:#666; padding:4px; font-size:12px; white-space:nowrap; }
+table.edit td { padding:3px 3px; }
+table.edit input { padding:5px 6px; font-size:14px; }
+table.edit input.z { text-align:right; }
+.abschnitt { font-weight:600; margin:16px 0 6px; color:#444; display:flex; align-items:center; gap:10px; }
+/* Inventur-Ansicht */
+.inv { padding:12px 14px 40px; }
+.invkopf { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:6px 16px; background:var(--hell); border:1px solid var(--linie); border-radius:10px; padding:10px 12px; font-size:14px; }
+.invkopf div span { color:#666; display:block; font-size:12px; }
+table.invtab { border-collapse:collapse; width:100%; min-width:760px; margin-top:12px; }
+table.invtab th { text-align:left; font-size:12px; color:#555; padding:6px; border-bottom:2px solid var(--rot); white-space:nowrap; position:sticky; top:0; background:#fff; }
+table.invtab td { padding:5px 6px; border-bottom:1px solid var(--linie); font-size:14px; }
+table.invtab td.zahl, table.invtab th.zahl { text-align:right; white-space:nowrap; }
+table.invtab input.menge { width:90px; text-align:right; padding:5px 6px; font-size:15px; border:1px solid var(--linie); border-radius:6px; }
+table.invtab tr.fehlt td { background:#fff4d6; }
+table.invtab tr.abw td { background:#fde8ea; }
+.unterschrift { border:1px dashed #999; border-radius:8px; background:#fff; touch-action:none; width:100%; max-width:520px; height:170px; display:block; }
+.reihe { display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end; margin-top:14px; }
+.box { border:1px solid var(--linie); border-radius:10px; padding:12px; margin-top:14px; }
+.box h3 { margin:0 0 8px; font-size:15px; }
+.klein { font-size:12px; color:#666; }
+.toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#333; color:#fff; padding:10px 16px; border-radius:8px; z-index:300; font-size:14px; box-shadow:0 4px 16px rgba(0,0,0,.3); max-width:90vw; }
+#druck { display:none; }
+.nurMobil { display:none; }
+@media (max-width:700px) {
+  body { font-size:14px; }
+  header { padding:8px 10px; padding-top:max(8px, env(safe-area-inset-top)); gap:8px; }
+  header h1 { font-size:18px; }
+  header .btn { order:4; padding:6px 10px; }
+  header .status { order:5; flex-basis:100%; text-align:left; font-size:11px; margin-top:-4px; }
+  .leiste { position:static; padding:8px 10px; gap:6px; }
+  .leiste .btn { padding:7px 9px; font-size:13px; }
+  .hinweis { margin:8px 10px; font-size:13px; }
+  table.liste { min-width:860px; }
+  table.liste > tbody > tr > td { padding:7px 6px; font-size:13px; }
+  table.liste th { padding:7px 6px; font-size:12px; }
+  .nurMobil { display:block; font-size:12px; color:#555; margin-top:2px; }
+  table.liste > tbody > tr.detail > td { padding:6px 8px 12px 10px; }
+}
+@media print {
+  @page { size:A4; margin:12mm 14mm; }
+  body > *:not(#druck) { display:none !important; }
+  #druck { display:block !important; }
+  .druckseite { page-break-after:always; break-after:page; font-family:"Courier New",Courier,monospace; font-size:9.6pt; line-height:1.22; white-space:pre; color:#000; position:relative; height:268mm; }
+  .druckseite:last-child { page-break-after:auto; break-after:auto; }
+  .druckseite .menge { text-decoration:underline; font-weight:bold; }
+  .druckseite .fusszeile { position:absolute; left:0; right:0; bottom:6mm; }
+  .druckseite .sig { position:absolute; height:16mm; }
+}
+</style>
+</head>
+<body>
+<header id="kopf">
+  <span class="logo" aria-hidden="true">
+    <svg width="22" height="22" viewBox="0 0 24 24"><path fill="#5e5e5e" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.7h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+  </span>
+  <h1>Ersatzteile</h1>
+  <span class="spacer"></span>
+  <span class="status" id="status"></span>
+  <button class="btn" id="btnMenue" title="Daten und Einstellungen">☰ Daten</button>
+</header>
+
+<main id="hauptansicht">
+  <div id="hinweise"></div>
+  <div class="leiste" id="leiste">
+    <input type="search" id="suche" placeholder="Suchen: Artikelnummer, Bezeichnung, Auftrag, Kran …" autocomplete="off">
+    <label><input type="checkbox" id="nurBestand"> nur mit Bestand</label>
+    <button class="btn primaer" id="btnNeu">＋ Neuer Artikel</button>
+    <button class="btn" id="btnInventur">Inventur-PDF einlesen</button>
+    <button class="btn" id="btnInventuren">Inventuren</button>
+  </div>
+  <div class="tabwrap">
+    <table class="liste" id="liste">
+      <thead><tr>
+        <th data-sort="artnr">Artikelnummer</th>
+        <th data-sort="bez">Bezeichnung</th>
+        <th data-sort="lager" class="zahl">Bestand Lager</th>
+        <th data-sort="schwarz" class="zahl">Bestand Schwarz</th>
+        <th data-sort="datum">Datum</th>
+        <th data-sort="auftrag">Auftrag</th>
+        <th data-sort="bemerkung">Bemerkungen</th>
+        <th data-sort="kran">Kran</th>
+        <th data-sort="werknr">Werknummer</th>
+      </tr></thead>
+      <tbody id="listeBody"></tbody>
+    </table>
+  </div>
+  <div class="zaehler" id="zaehler"></div>
+</main>
+
+<section id="inventuransicht" class="inv" hidden></section>
+<div id="druck"></div>
+<input type="file" id="dateiPdf" accept="application/pdf,.pdf" hidden>
+<input type="file" id="dateiJson" accept="application/json,.json" hidden>
+
+<script>
+'use strict';
+/* =====================================================================
+   Ersatzteile – Überblick über die Ersatzteile auf dem Servicewagen
+   Eine einzige HTML-Datei, läuft ohne Installation im Browser
+   (Edge/Chrome am PC, Safari/Chrome auf iPhone/iPad).
+   Daten: Ersatzteile-Daten.json im selben OneDrive-Ordner.
+   ===================================================================== */
+const DATENDATEI = 'Ersatzteile-Daten.json';
+const ORDNER_INVENTUR = 'Inventuren';
+const ORDNER_SICHERUNG = 'Sicherungen';
+const LS_KEY = 'ersatzteile-daten-v1';
+const LS_META = 'ersatzteile-meta-v1';
+
+let daten = null;            // { artikel:[], inventuren:[], einstellungen:{} }
+let ordner = null;           // FileSystemDirectoryHandle (PC)
+let ordnerBereit = false;
+let ungesichert = false;     // Änderungen noch nicht in OneDrive-Datei
+let dateiStand = 0;          // lastModified der Datei beim letzten Laden/Speichern
+let offeneZeilen = new Set();
+let sortierung = { feld:'artnr', auf:true };
+let speicherTimer = null;
+const kannOrdner = typeof window.showDirectoryPicker === 'function';
+
+/* ---------- Hilfen ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const heute = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+const jetztIso = () => new Date().toISOString();
+function datumDe(iso) { if (!iso) return ''; const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso); return m ? `${m[3]}.${m[2]}.${m[1]}` : iso; }
+function datumIso(de) { const m = /^(\d{1,2})\.(\d{1,2})\.(\d{2,4})$/.exec((de||'').trim()); if (!m) return de || ''; let y = +m[3]; if (y < 100) y += 2000; return `${y}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`; }
+function zahlDe(n) { if (n === null || n === undefined || n === '') return ''; const r = Math.round(n * 1000) / 1000; return r.toLocaleString('de-DE', { maximumFractionDigits:3 }); }
+function zahlLesen(s) { if (s === null || s === undefined) return NaN; s = String(s).trim().replace(/\s/g,''); if (s === '') return NaN; if (s.includes(',')) s = s.replace(/\./g,'').replace(',', '.'); return Number(s); }
+function neueId(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+function toast(text, ms = 2600) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = text; document.body.appendChild(t); setTimeout(() => t.remove(), ms); }
+function summe(a, feld) { return (a.buchungen || []).reduce((s, b) => s + (Number(b[feld]) || 0), 0); }
+function bezeichnungVoll(a) { return [a.bezeichnung, a.typ].filter(Boolean).join(' '); }
+function letzteBuchung(a) {
+  const b = (a.buchungen || []);
+  if (!b.length) return null;
+  let best = null, bi = -1;
+  b.forEach((x, i) => { if (!best || (x.datum || '') >= (best.datum || '')) { best = x; bi = i; } });
+  return best;
+}
+
+/* ---------- IndexedDB (nur für den Ordner-Zugriff am PC) ---------- */
+function idb() { return new Promise((res, rej) => { const r = indexedDB.open('ersatzteile', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function idbGet(k) { try { const db = await idb(); return await new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch { return undefined; } }
+async function idbSet(k, v) { try { const db = await idb(); await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); } catch {} }
+
+/* ---------- Datenhaltung ---------- */
+function leereDaten() { return { programm:'Ersatzteile', version:1, geaendert:jetztIso(), artikel:[], inventuren:[], einstellungen:{}, geloescht:[] }; }
+function normalisieren(d) {
+  if (!d || !Array.isArray(d.artikel)) throw new Error('Keine gültige Ersatzteile-Datei.');
+  d.inventuren = d.inventuren || []; d.einstellungen = d.einstellungen || {}; d.geloescht = d.geloescht || [];
+  d.artikel.forEach(a => { a.id = a.id || neueId('a'); a.buchungen = a.buchungen || []; a.zusatz = a.zusatz || []; a.einheit = a.einheit || 'ST'; });
+  return d;
+}
+/* Zwei Stände (dieses Gerät / OneDrive-Datei) zusammenführen statt überschreiben.
+   Je Artikel gewinnt die zuletzt geänderte Fassung; Löschungen werden mitgeführt. */
+function zusammenfuehren(lokal, fremd) {
+  if (!lokal || !lokal.artikel.length) return { daten:fremd, lokalNeuer:false };
+  let lokalNeuer = false;
+  const gel = new Map();
+  for (const g of [...(fremd.geloescht || []), ...(lokal.geloescht || [])]) if (!gel.has(g.id) || gel.get(g.id) < g.zeit) gel.set(g.id, g.zeit);
+  const fremdGel = new Set((fremd.geloescht || []).map(g => g.id));
+  const fMap = new Map(fremd.artikel.map(a => [a.id, a])), lMap = new Map(lokal.artikel.map(a => [a.id, a]));
+  const artikel = [];
+  for (const id of new Set([...fMap.keys(), ...lMap.keys()])) {
+    const f = fMap.get(id), l = lMap.get(id);
+    let w = f;
+    if (!f) w = l; else if (l && (l.geaendert || '') > (f.geaendert || '')) w = l;
+    const g = gel.get(id);
+    if (g && g >= (w.geaendert || '')) { if (f && !fremdGel.has(id)) lokalNeuer = true; continue; }
+    if (w !== f) lokalNeuer = true;
+    artikel.push(w);
+  }
+  const fInv = new Map(fremd.inventuren.map(x => [x.id, x])), lInv = new Map(lokal.inventuren.map(x => [x.id, x]));
+  const inventuren = [];
+  for (const id of new Set([...fInv.keys(), ...lInv.keys()])) {
+    const f = fInv.get(id), l = lInv.get(id);
+    let w = f; if (!f) w = l; else if (l && (l.gespeichert || '') > (f.gespeichert || '')) w = l;
+    if (w !== f) lokalNeuer = true;
+    inventuren.push(w);
+  }
+  const neuer = (lokal.geaendert || '') > (fremd.geaendert || '') ? lokal : fremd;
+  return { daten: Object.assign({}, fremd, { artikel, inventuren, einstellungen: neuer.einstellungen || {}, geloescht: [...gel].map(([id, zeit]) => ({ id, zeit })), geaendert: [lokal.geaendert || '', fremd.geaendert || ''].sort().pop() }), lokalNeuer };
+}
+let abgeglichen = '';         // Handy/iPad: Zeitpunkt des letzten Öffnens/Sicherns der OneDrive-Datei
+function lokalSichern() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(daten)); localStorage.setItem(LS_META, JSON.stringify({ ungesichert, dateiStand, abgeglichen })); } catch (e) { console.warn(e); }
+}
+function geaendert() {
+  daten.geaendert = jetztIso();
+  ungesichert = true;
+  lokalSichern();
+  zeigeStatus(); zeigeHinweise();
+  if (ordnerBereit) { clearTimeout(speicherTimer); speicherTimer = setTimeout(inOrdnerSpeichern, 400); }
+}
+async function inOrdnerSpeichern() {
+  if (!ordnerBereit) return;
+  try {
+    // Wurde die Datei inzwischen auf einem anderen Gerät geändert? Dann zuerst zusammenführen.
+    const fhAlt = await ordner.getFileHandle(DATENDATEI, { create:true });
+    const fAlt = await fhAlt.getFile();
+    if (dateiStand && fAlt.size > 0 && fAlt.lastModified > dateiStand + 1500) {
+      try { daten = zusammenfuehren(daten, normalisieren(JSON.parse(await fAlt.text()))).daten; alles(); } catch (e) { console.warn(e); }
+    }
+    await tagesSicherung(fAlt);
+    const w = await fhAlt.createWritable();
+    await w.write(JSON.stringify(daten, null, 1));
+    await w.close();
+    dateiStand = (await fhAlt.getFile()).lastModified;
+    ungesichert = false; lokalSichern(); zeigeStatus();
+  } catch (e) {
+    console.error(e); ordnerBereit = false; zeigeStatus(); zeigeHinweise();
+    toast('Speichern in OneDrive fehlgeschlagen: ' + e.message, 5000);
+  }
+}
+async function tagesSicherung(fAlt) {
+  try {
+    if (!fAlt || fAlt.size === 0) return;
+    const sd = await ordner.getDirectoryHandle(ORDNER_SICHERUNG, { create:true });
+    const name = 'Ersatzteile-Daten_' + heute() + '.json';
+    try { await sd.getFileHandle(name); return; } catch {}
+    const fh = await sd.getFileHandle(name, { create:true });
+    const w = await fh.createWritable(); await w.write(await fAlt.text()); await w.close();
+  } catch (e) { console.warn('Sicherung', e); }
+}
+/* Lädt die OneDrive-Datei und führt sie mit dem Stand dieses Geräts zusammen.
+   Vom Handy gesicherte Kopien ("Ersatzteile-Daten 2.json", Konfliktkopien von OneDrive …)
+   werden ebenfalls übernommen und danach in den Ordner Sicherungen verschoben.
+   Rückgabe: true, wenn sich etwas geändert hat. */
+async function ausOrdnerLaden() {
+  const fh = await ordner.getFileHandle(DATENDATEI);
+  const f = await fh.getFile();
+  let geaendertVonAussen = f.lastModified > dateiStand + 1500;
+  let stand = daten;
+  let lokalNeuer = false;
+  if (geaendertVonAussen || !stand) {
+    const r = zusammenfuehren(stand, normalisieren(JSON.parse(await f.text())));
+    stand = r.daten; lokalNeuer = r.lokalNeuer;
+  }
+  const kopien = [];
+  for await (const [name, h] of ordner.entries()) {
+    if (h.kind === 'file' && name !== DATENDATEI && /^Ersatzteile-Daten.*\.json$/i.test(name)) kopien.push(h);
+  }
+  for (const h of kopien) {
+    try {
+      const text = await (await h.getFile()).text();
+      stand = zusammenfuehren(stand, normalisieren(JSON.parse(text))).daten;
+      const sd = await ordner.getDirectoryHandle(ORDNER_SICHERUNG, { create:true });
+      const ziel = await sd.getFileHandle(h.name.replace(/\.json$/i, '') + '_uebernommen_' + Date.now() + '.json', { create:true });
+      const w = await ziel.createWritable(); await w.write(text); await w.close();
+      await ordner.removeEntry(h.name);
+      geaendertVonAussen = true; lokalNeuer = true;
+    } catch (e) { console.warn('Kopie', h.name, e); }
+  }
+  daten = stand; dateiStand = f.lastModified;
+  ungesichert = ungesichert || lokalNeuer; lokalSichern();
+  if (ungesichert) await inOrdnerSpeichern();
+  return geaendertVonAussen;
+}
+async function ordnerVerbinden() {
+  try {
+    const h = await window.showDirectoryPicker({ id:'ersatzteile', mode:'readwrite' });
+    let vorhanden = true;
+    try { await h.getFileHandle(DATENDATEI); } catch { vorhanden = false; }
+    if (!vorhanden && !confirm('In diesem Ordner liegt keine "' + DATENDATEI + '".\nBitte den Ordner "Ersatzteile Vito" in OneDrive wählen.\n\nTrotzdem diesen Ordner verwenden und die Datei dort neu anlegen?')) return;
+    ordner = h; await idbSet('ordner', h); ordnerBereit = true;
+    if (vorhanden) await ausOrdnerLaden(); else await inOrdnerSpeichern();
+    alles(); toast('Mit OneDrive-Ordner verbunden.');
+  } catch (e) { if (e.name !== 'AbortError') alert('Ordner konnte nicht verbunden werden: ' + e.message); }
+}
+async function zugriffErneuern() {
+  try {
+    if ((await ordner.requestPermission({ mode:'readwrite' })) === 'granted') { ordnerBereit = true; await ausOrdnerLaden(); alles(); }
+  } catch (e) { alert('Zugriff nicht möglich: ' + e.message); }
+}
+async function start() {
+  // 1. Arbeitskopie im Browser
+  try { const s = localStorage.getItem(LS_KEY); if (s) { daten = normalisieren(JSON.parse(s)); const m = JSON.parse(localStorage.getItem(LS_META) || '{}'); ungesichert = !!m.ungesichert; dateiStand = m.dateiStand || 0; abgeglichen = m.abgeglichen || ''; } } catch (e) { console.warn(e); }
+  // 2. PC: gemerkter OneDrive-Ordner
+  if (kannOrdner) {
+    const h = await idbGet('ordner');
+    if (h) {
+      ordner = h;
+      try { if ((await h.queryPermission({ mode:'readwrite' })) === 'granted') { ordnerBereit = true; await ausOrdnerLaden(); } } catch (e) { console.warn(e); }
+    }
+  }
+  // 3. Über Webadresse geöffnet: Datei neben dem Programm abrufen (falls vorhanden)
+  if (!daten && location.protocol.startsWith('http')) {
+    try { const r = await fetch(DATENDATEI, { cache:'no-store' }); if (r.ok) { daten = normalisieren(await r.json()); lokalSichern(); } } catch {}
+  }
+  if (!daten) daten = leereDaten();
+  alles();
+}
+window.addEventListener('focus', async () => {
+  // Am PC: Änderungen von Handy/iPad (über OneDrive synchronisiert) automatisch übernehmen
+  if (!ordnerBereit) return;
+  try { if (await ausOrdnerLaden()) { alles(); toast('Änderungen aus OneDrive übernommen.'); } } catch (e) { console.warn(e); }
+});
+
+/* Daten-Datei öffnen / sichern (Handy, iPad, oder ohne Ordnerzugriff) */
+function jsonOeffnen() { $('#dateiJson').value = ''; $('#dateiJson').click(); }
+$('#dateiJson').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const fremd = normalisieren(JSON.parse(await f.text()));
+    const r = zusammenfuehren(daten, fremd);
+    daten = r.daten; ungesichert = ungesichert || r.lokalNeuer; abgeglichen = jetztIso(); lokalSichern(); alles();
+    toast(r.lokalNeuer ? 'Daten geladen und mit den Änderungen auf diesem Gerät zusammengeführt. Bitte sichern.' : 'Aktuelle Daten geladen: ' + daten.artikel.length + ' Artikel.', 4000);
+  } catch (err) { alert('Datei konnte nicht gelesen werden: ' + err.message); }
+});
+async function dateiAusgeben(blob, name, titel) {
+  const datei = new File([blob], name, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files:[datei] }) && /iPhone|iPad|Macintosh|Android/.test(navigator.userAgent) && 'ontouchend' in document) {
+    try { await navigator.share({ files:[datei], title: titel || name }); return true; } catch (e) { if (e.name === 'AbortError') return false; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); return true;
+}
+async function jsonSichern() {
+  if (ordnerBereit) { await inOrdnerSpeichern(); toast('In OneDrive gespeichert.'); return; }
+  const blob = new Blob([JSON.stringify(daten, null, 1)], { type:'application/json' });
+  const ok = await dateiAusgeben(blob, DATENDATEI, 'Ersatzteile-Daten');
+  if (ok) { ungesichert = false; abgeglichen = jetztIso(); lokalSichern(); zeigeStatus(); zeigeHinweise(); }
+}
+
+/* ---------- Status & Hinweise ---------- */
+function zeigeStatus() {
+  const s = $('#status');
+  const stand = daten && daten.geaendert ? new Date(daten.geaendert).toLocaleString('de-DE', { dateStyle:'short', timeStyle:'short' }) : '–';
+  if (ordnerBereit) s.textContent = (ungesichert ? 'speichert …' : '✓ in OneDrive gespeichert') + ' · Stand ' + stand;
+  else s.textContent = (ungesichert ? '● nicht gesichert' : '✓ gesichert') + ' · Stand ' + stand + (abgeglichen ? ' · OneDrive abgeglichen ' + new Date(abgeglichen).toLocaleString('de-DE', { dateStyle:'short', timeStyle:'short' }) : '');
+}
+function zeigeHinweise() {
+  const h = $('#hinweise'); let html = '';
+  if (kannOrdner && !ordnerBereit) {
+    if (ordner) html += `<div class="hinweis"><span class="text">Zugriff auf den OneDrive-Ordner bestätigen, damit Änderungen direkt in <b>${DATENDATEI}</b> gespeichert werden.</span><button class="btn primaer" onclick="zugriffErneuern()">Zugriff erlauben</button></div>`;
+    else html += `<div class="hinweis"><span class="text">Einmalig den OneDrive-Ordner <b>Firma › Ersatzteile Vito</b> verbinden. Danach werden alle Änderungen automatisch dort gespeichert.</span><button class="btn primaer" onclick="ordnerVerbinden()">Ordner verbinden</button></div>`;
+  }
+  if (!kannOrdner) {
+    if (!daten.artikel.length) html += `<div class="hinweis"><span class="text">Noch keine Daten auf diesem Gerät. Bitte <b>${DATENDATEI}</b> aus OneDrive (Ordner Firma › Ersatzteile Vito) öffnen.</span><button class="btn primaer" onclick="jsonOeffnen()">Daten-Datei öffnen</button></div>`;
+    else if (ungesichert) html += `<div class="hinweis"><span class="text">Änderungen sind noch nicht in OneDrive gesichert. Beim Sichern „In Dateien sichern“ › OneDrive › Firma › Ersatzteile Vito wählen und <b>Ersetzen</b>.</span><button class="btn primaer" onclick="jsonSichern()">Jetzt sichern</button></div>`;
+    else if (!abgeglichen || Date.now() - new Date(abgeglichen).getTime() > 4 * 3600 * 1000) html += `<div class="hinweis"><span class="text">Vor dem Eintragen den aktuellen Stand aus OneDrive holen (am PC könnte sich etwas geändert haben).</span><button class="btn primaer" onclick="jsonOeffnen()">Aktuelle Daten öffnen</button></div>`;
+  }
+  const doppelt = doppelteNummern();
+  if (doppelt.length) html += `<div class="hinweis fehler"><span class="text">Doppelte Artikelnummer: ${doppelt.map(esc).join(', ')} – bitte prüfen.</span></div>`;
+  h.innerHTML = html;
+}
+function doppelteNummern() { const z = {}; daten.artikel.forEach(a => { if (a.artnr) z[a.artnr] = (z[a.artnr] || 0) + 1; }); return Object.keys(z).filter(k => z[k] > 1); }
+function alles() { zeigeStatus(); zeigeHinweise(); zeichneListe(); const k = $('#kopf'); document.documentElement.style.setProperty('--kopf', k.offsetHeight + 'px'); }
+window.addEventListener('resize', () => document.documentElement.style.setProperty('--kopf', $('#kopf').offsetHeight + 'px'));
+
+/* ---------- Hauptliste ---------- */
+function zeilenwerte(a) {
+  const l = letzteBuchung(a) || {};
+  return { artnr:a.artnr || '', bez:bezeichnungVoll(a), lager:summe(a,'lager'), schwarz:summe(a,'schwarz'), datum:l.datum || '', auftrag:l.auftrag || '', bemerkung:l.bemerkung || '', kran:l.kran || '', werknr:l.werknr || '' };
+}
+function zeichneListe() {
+  const q = $('#suche').value.trim().toLowerCase();
+  const nurBestand = $('#nurBestand').checked;
+  const woerter = q.split(/\s+/).filter(Boolean);
+  let zeilen = daten.artikel.map(a => ({ a, w:zeilenwerte(a) }));
+  if (nurBestand) zeilen = zeilen.filter(z => z.w.lager !== 0 || z.w.schwarz !== 0);
+  if (woerter.length) zeilen = zeilen.filter(z => {
+    const a = z.a;
+    const heu = [a.artnr, a.bezeichnung, a.typ, (a.zusatz||[]).join(' '), ...(a.buchungen||[]).map(b => [b.auftrag, b.bemerkung, b.kran, b.werknr, b.serie, b.kunde, datumDe(b.datum)].join(' '))].join(' ').toLowerCase();
+    return woerter.every(w => heu.includes(w));
+  });
+  const f = sortierung.feld, r = sortierung.auf ? 1 : -1;
+  zeilen.sort((x, y) => { const a = x.w[f], b = y.w[f]; if (typeof a === 'number') return (a - b) * r; return String(a).localeCompare(String(b), 'de', { numeric:true }) * r; });
+  document.querySelectorAll('#liste th').forEach(th => { th.textContent = th.textContent.replace(/ [▲▼]$/, ''); if (th.dataset.sort === f) th.textContent += sortierung.auf ? ' ▲' : ' ▼'; });
+  const doppelt = new Set(doppelteNummern());
+  const html = [];
+  for (const { a, w } of zeilen) {
+    const offen = offeneZeilen.has(a.id);
+    const zl = n => n === 0 ? `<span class="null">0</span>` : (n < 0 ? `<span class="negativ">${zahlDe(n)}</span>` : zahlDe(n));
+    html.push(`<tr class="zeile${offen ? ' offen' : ''}" data-id="${a.id}">
+      <td class="artnr"><span class="pfeil">▶</span>${esc(w.artnr)}${doppelt.has(a.artnr) ? '<span class="marke warn">doppelt</span>' : ''}</td>
+      <td>${esc(w.bez)}<span class="nurMobil">Lager <b>${zahlDe(w.lager)}</b> · Schwarz <b>${zahlDe(w.schwarz)}</b>${a.einheit && a.einheit !== 'ST' ? ' ' + esc(a.einheit) : ''}</span></td>
+      <td class="zahl">${zl(w.lager)}${a.einheit && a.einheit !== 'ST' ? ' <span class="klein">' + esc(a.einheit) + '</span>' : ''}</td>
+      <td class="zahl">${zl(w.schwarz)}</td>
+      <td>${esc(datumDe(w.datum))}</td><td>${esc(w.auftrag)}</td><td>${esc(w.bemerkung)}</td><td>${esc(w.kran)}</td><td>${esc(w.werknr)}</td></tr>`);
+    if (offen) html.push(detailHtml(a));
+  }
+  $('#listeBody').innerHTML = html.join('') || `<tr><td colspan="9" class="klein" style="padding:20px">Keine Artikel gefunden.</td></tr>`;
+  const ges = daten.artikel.length;
+  $('#zaehler').textContent = `${zeilen.length} von ${ges} Artikeln angezeigt`;
+}
+function detailHtml(a) {
+  const bu = (a.buchungen || []).map((b, i) => ({ b, i })).sort((x, y) => (x.b.datum || '').localeCompare(y.b.datum || '') || x.i - y.i);
+  const zeilen = bu.map(({ b }) => `<tr><td>${esc(datumDe(b.datum))}</td><td class="zahl">${b.lager ? zahlDe(b.lager) : ''}</td><td class="zahl">${b.schwarz ? zahlDe(b.schwarz) : ''}</td><td>${esc(b.auftrag)}</td><td>${esc(b.bemerkung)}</td><td>${esc(b.kran)}</td><td>${esc(b.werknr)}</td><td>${esc(b.serie)}</td><td>${esc(b.kunde)}</td></tr>`).join('');
+  return `<tr class="detail" data-detail="${a.id}"><td colspan="9">
+    <div class="detailkopf">
+      <span><b>Einheit:</b> ${esc(a.einheit || 'ST')}</span>
+      ${a.zusatz && a.zusatz.length ? `<span><b>Zusatz:</b> ${esc(a.zusatz.join(' · '))}</span>` : ''}
+      <span style="flex:1"></span>
+      <button class="btn klein" data-aktion="buchung" data-id="${a.id}">＋ Entnahme / Zugang</button>
+      <button class="btn klein primaer" data-aktion="bearbeiten" data-id="${a.id}">✎ Bearbeiten</button>
+    </div>
+    <div class="tabwrap"><table class="buch"><thead><tr><th>Datum</th><th class="zahl">Lager</th><th class="zahl">Schwarz</th><th>Auftrag</th><th>Bemerkung</th><th>Kran</th><th>Werknummer</th><th>Seriennummer</th><th>Kunde</th></tr></thead>
+    <tbody>${zeilen || '<tr><td colspan="9" class="klein">Keine Einträge.</td></tr>'}</tbody>
+    <tfoot><tr><td><b>Bestand</b></td><td class="zahl"><b>${zahlDe(summe(a,'lager'))}</b></td><td class="zahl"><b>${zahlDe(summe(a,'schwarz'))}</b></td><td colspan="6"></td></tr></tfoot></table></div>
+  </td></tr>`;
+}
+$('#listeBody').addEventListener('click', e => {
+  const btn = e.target.closest('[data-aktion]');
+  if (btn) { e.stopPropagation(); const a = daten.artikel.find(x => x.id === btn.dataset.id); if (btn.dataset.aktion === 'bearbeiten') bearbeiten(a); else bearbeiten(a, true); return; }
+  const tr = e.target.closest('tr.zeile'); if (!tr) return;
+  const id = tr.dataset.id; offeneZeilen.has(id) ? offeneZeilen.delete(id) : offeneZeilen.add(id); zeichneListe();
+});
+$('#liste thead').addEventListener('click', e => { const th = e.target.closest('th'); if (!th) return; const f = th.dataset.sort; sortierung = { feld:f, auf: sortierung.feld === f ? !sortierung.auf : true }; zeichneListe(); });
+$('#suche').addEventListener('input', zeichneListe);
+$('#nurBestand').addEventListener('change', zeichneListe);
+
+/* ---------- Dialog-Grundgerüst ---------- */
+function dialog(html, schmal) {
+  const s = document.createElement('div'); s.className = 'schleier';
+  s.innerHTML = `<div class="dialog${schmal ? ' schmal' : ''}" role="dialog">${html}</div>`;
+  document.body.appendChild(s); document.body.style.overflow = 'hidden';
+  const zu = () => { s.remove(); if (!document.querySelector('.schleier')) document.body.style.overflow = ''; };
+  s.addEventListener('keydown', e => { if (e.key === 'Escape') zu(); });
+  return { el:s, zu };
+}
+
+/* ---------- Artikel bearbeiten / neu ---------- */
+const EINHEITEN = ['ST', 'M', 'L', 'KG', 'PAK', 'SAT', 'ROL'];
+function buchungZeile(b) {
+  return `<tr>
+    <td><input type="date" data-f="datum" value="${esc(b.datum || '')}"></td>
+    <td><input class="z" data-f="lager" inputmode="decimal" value="${b.lager ? esc(zahlDe(b.lager)) : ''}" placeholder="0"></td>
+    <td><input class="z" data-f="schwarz" inputmode="decimal" value="${b.schwarz ? esc(zahlDe(b.schwarz)) : ''}" placeholder="0"></td>
+    <td><input data-f="auftrag" value="${esc(b.auftrag)}"></td>
+    <td><input data-f="bemerkung" value="${esc(b.bemerkung)}" list="bemerkungen"></td>
+    <td><input data-f="kran" value="${esc(b.kran)}"></td>
+    <td><input data-f="werknr" value="${esc(b.werknr)}"></td>
+    <td><input data-f="serie" value="${esc(b.serie)}"></td>
+    <td><input data-f="kunde" value="${esc(b.kunde)}"></td>
+    <td><button class="btn klein gefahr" data-weg title="Zeile löschen">✕</button></td></tr>`;
+}
+function bearbeiten(artikel, neueBuchung) {
+  const neu = !artikel;
+  const a = artikel ? JSON.parse(JSON.stringify(artikel)) : { id:neueId('a'), artnr:'', bezeichnung:'', typ:'', zusatz:[], einheit:'ST', buchungen:[{ datum:heute(), lager:0, schwarz:0, auftrag:'', bemerkung:'Einlagerung' }] };
+  if (neueBuchung) a.buchungen.push({ datum:heute(), lager:0, schwarz:0, auftrag:'', bemerkung:'' });
+  const sortiert = a.buchungen.slice().sort((x, y) => (x.datum || '').localeCompare(y.datum || ''));
+  const d = dialog(`
+    <h2>${neu ? 'Neuer Artikel' : 'Artikel bearbeiten'}</h2>
+    <div class="inhalt">
+      <div class="felder">
+        <div class="feld"><label>Artikelnummer</label><input id="fArtnr" value="${esc(a.artnr)}" inputmode="numeric"></div>
+        <div class="feld"><label>Bezeichnung</label><input id="fBez" value="${esc(a.bezeichnung)}"></div>
+        <div class="feld"><label>Typ / Abmaße</label><input id="fTyp" value="${esc(a.typ)}"></div>
+        <div class="feld"><label>Einheit</label><select id="fEinheit">${[...new Set([...EINHEITEN, a.einheit])].map(e => `<option${e === a.einheit ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></div>
+      </div>
+      <div class="feld" style="margin-top:10px"><label>Zusatzinformationen (eine je Zeile)</label><textarea id="fZusatz">${esc((a.zusatz || []).join('\n'))}</textarea></div>
+      <div class="abschnitt">Einträge (Zugänge positiv, Entnahmen negativ) <button class="btn klein" id="plusZeile">＋ Eintrag</button></div>
+      <div class="tabwrap"><table class="edit"><thead><tr><th style="width:140px">Datum</th><th style="width:80px">Lager</th><th style="width:80px">Schwarz</th><th>Auftrag</th><th>Bemerkung</th><th>Kran</th><th>Werknummer</th><th>Seriennr.</th><th>Kunde</th><th></th></tr></thead>
+      <tbody id="eBody">${sortiert.map(buchungZeile).join('')}</tbody></table></div>
+      <datalist id="bemerkungen"><option>Inventur</option><option>Einlagerung</option><option>Entnahme</option><option>Umlagerung</option><option>Eingang</option><option>Berichtigung</option></datalist>
+      <div class="klein" id="eSumme" style="margin-top:8px"></div>
+    </div>
+    <div class="fuss">
+      ${neu ? '' : '<button class="btn gefahr links" id="eLoeschen">Artikel löschen</button>'}
+      <button class="btn" id="eAbbr">Abbrechen</button>
+      <button class="btn primaer" id="eOk">Speichern</button>
+    </div>`);
+  const el = d.el;
+  const summeZeigen = () => {
+    let l = 0, s = 0; el.querySelectorAll('#eBody tr').forEach(tr => { l += zahlLesen(tr.querySelector('[data-f=lager]').value) || 0; s += zahlLesen(tr.querySelector('[data-f=schwarz]').value) || 0; });
+    el.querySelector('#eSumme').textContent = `Bestand nach dem Speichern: Lager ${zahlDe(l)} · Schwarz ${zahlDe(s)}`;
+  };
+  summeZeigen();
+  el.addEventListener('input', summeZeigen);
+  el.querySelector('#eBody').addEventListener('click', e => { if (e.target.closest('[data-weg]')) { e.target.closest('tr').remove(); summeZeigen(); } });
+  el.querySelector('#plusZeile').onclick = () => { el.querySelector('#eBody').insertAdjacentHTML('beforeend', buchungZeile({ datum:heute() })); el.querySelector('#eBody tr:last-child [data-f=lager]').focus(); summeZeigen(); };
+  el.querySelector('#eAbbr').onclick = d.zu;
+  if (neueBuchung) setTimeout(() => el.querySelector('#eBody tr:last-child [data-f=lager]').focus(), 50); else if (neu) setTimeout(() => el.querySelector('#fArtnr').focus(), 50);
+  if (!neu) el.querySelector('#eLoeschen').onclick = () => {
+    if (!confirm(`Artikel ${a.artnr} „${bezeichnungVoll(a)}“ mit allen Einträgen löschen?`)) return;
+    daten.artikel = daten.artikel.filter(x => x.id !== a.id); daten.geloescht.push({ id:a.id, zeit:jetztIso() }); geaendert(); d.zu(); alles();
+  };
+  el.querySelector('#eOk').onclick = () => {
+    const artnr = el.querySelector('#fArtnr').value.trim();
+    const bez = el.querySelector('#fBez').value.trim();
+    if (!artnr || !bez) { alert('Bitte Artikelnummer und Bezeichnung eintragen.'); return; }
+    const andere = daten.artikel.find(x => x.artnr === artnr && x.id !== a.id);
+    if (andere && !confirm(`Die Artikelnummer ${artnr} gibt es schon („${bezeichnungVoll(andere)}“). Trotzdem speichern?`)) return;
+    const buchungen = [];
+    for (const tr of el.querySelectorAll('#eBody tr')) {
+      const g = f => tr.querySelector(`[data-f=${f}]`).value.trim();
+      const l = zahlLesen(g('lager')), s = zahlLesen(g('schwarz'));
+      if ((g('lager') && isNaN(l)) || (g('schwarz') && isNaN(s))) { alert('Ungültige Menge: ' + (g('lager') || g('schwarz'))); return; }
+      const b = { datum:g('datum'), lager:isNaN(l) ? 0 : l, schwarz:isNaN(s) ? 0 : s, auftrag:g('auftrag'), bemerkung:g('bemerkung'), kran:g('kran'), werknr:g('werknr'), serie:g('serie'), kunde:g('kunde') };
+      if (!b.lager && !b.schwarz && !b.auftrag && !b.bemerkung && !b.kran && !b.werknr && !b.serie && !b.kunde) continue;
+      buchungen.push(b);
+    }
+    Object.assign(a, { artnr, bezeichnung:bez, typ:el.querySelector('#fTyp').value.trim(), einheit:el.querySelector('#fEinheit').value, zusatz:el.querySelector('#fZusatz').value.split('\n').map(s => s.trim()).filter(Boolean), buchungen, geaendert:jetztIso() });
+    const i = daten.artikel.findIndex(x => x.id === a.id);
+    if (i >= 0) daten.artikel[i] = a; else daten.artikel.push(a);
+    offeneZeilen.add(a.id);
+    geaendert(); d.zu(); alles();
+    toast(neu ? 'Artikel angelegt.' : 'Gespeichert.');
+  };
+}
+$('#btnNeu').onclick = () => bearbeiten(null);
+
+/* ---------- Menü ---------- */
+$('#btnMenue').onclick = () => {
+  const d = dialog(`<h2>Daten</h2><div class="inhalt">
+    <p class="klein">Programm und Daten liegen in OneDrive (Firma › Ersatzteile Vito). ${ordnerBereit ? 'Dieses Gerät speichert direkt in die Datei.' : (kannOrdner ? 'Ordner noch nicht verbunden.' : 'Auf diesem Gerät wird über „Daten-Datei öffnen / sichern“ mit OneDrive abgeglichen.')}</p>
+    <div style="display:grid;gap:8px">
+      ${kannOrdner ? '<button class="btn" id="mOrdner">OneDrive-Ordner verbinden …</button>' : ''}
+      <button class="btn" id="mOeffnen">Daten-Datei öffnen …</button>
+      <button class="btn" id="mSichern">Daten sichern${ordnerBereit ? ' (jetzt speichern)' : ' / teilen …'}</button>
+      <button class="btn" id="mCsv">Liste als Excel-Datei (CSV) ausgeben</button>
+      <button class="btn" id="mSig">Gespeicherte Unterschrift löschen</button>
+    </div>
+    <p class="klein" style="margin-top:12px">${daten.artikel.length} Artikel · ${daten.inventuren.length} Inventuren · Stand ${daten.geaendert ? new Date(daten.geaendert).toLocaleString('de-DE') : '–'}</p>
+  </div><div class="fuss"><button class="btn" id="mZu">Schließen</button></div>`, true);
+  const el = d.el;
+  el.querySelector('#mZu').onclick = d.zu;
+  if (kannOrdner) el.querySelector('#mOrdner').onclick = () => { d.zu(); ordnerVerbinden(); };
+  el.querySelector('#mOeffnen').onclick = () => { d.zu(); jsonOeffnen(); };
+  el.querySelector('#mSichern').onclick = () => { d.zu(); jsonSichern(); };
+  el.querySelector('#mCsv').onclick = () => { d.zu(); csvAusgeben(); };
+  el.querySelector('#mSig').onclick = () => { delete daten.einstellungen.unterschrift; geaendert(); toast('Unterschrift gelöscht.'); };
+};
+function csvAusgeben() {
+  const k = v => { v = String(v ?? ''); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const z = [['Artikelnummer','Bezeichnung','Bestand Lager','Bestand Schwarz','Datum','Auftrag','Bemerkungen','Kran','Werknummer','Einheit'].join(';')];
+  daten.artikel.slice().sort((a, b) => a.artnr.localeCompare(b.artnr, 'de', { numeric:true })).forEach(a => { const w = zeilenwerte(a); z.push([w.artnr, w.bez, zahlDe(w.lager), zahlDe(w.schwarz), datumDe(w.datum), w.auftrag, w.bemerkung, w.kran, w.werknr, a.einheit].map(k).join(';')); });
+  dateiAusgeben(new Blob(['﻿' + z.join('\r\n')], { type:'text/csv' }), 'Ersatzteile_' + heute() + '.csv');
+}
+
+/* =====================================================================
+   PDF lesen (SAP-Inventurbeleg) – ohne Fremdbibliothek
+   ===================================================================== */
+async function inflate(bytes) {
+  const ds = new DecompressionStream('deflate');
+  const stream = new Blob([bytes]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+const latin1 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return s; };
+async function pdfObjekte(buf) {
+  const u8 = new Uint8Array(buf); const s = latin1(u8);
+  const obj = new Map();
+  const re = /(\d+)\s+(\d+)\s+obj\b/g; let m;
+  const starts = [];
+  while ((m = re.exec(s))) starts.push({ n:+m[1], pos:m.index + m[0].length });
+  for (let i = 0; i < starts.length; i++) {
+    const { n, pos } = starts[i];
+    const ende = s.indexOf('endobj', pos);
+    let txt = s.slice(pos, ende < 0 ? (starts[i+1] ? starts[i+1].pos : s.length) : ende);
+    const si = txt.search(/stream\r?\n/);
+    let o = { n, dict: txt, stream: null };
+    if (si >= 0 && /^\s*<</.test(txt)) {
+      o.dict = txt.slice(0, si);
+      const dStart = pos + si + (txt.slice(si, si + 8) === 'stream\r\n' ? 8 : 7);
+      const lm = /\/Length\s+(\d+)(\s+\d+\s+R)?/.exec(o.dict);
+      o._len = lm ? { wert:+lm[1], ref:!!lm[2] } : null;
+      o._start = dStart;
+      o._ende = s.indexOf('endstream', dStart);
+    }
+    obj.set(n, o);
+  }
+  for (const o of obj.values()) {
+    if (o._start === undefined) continue;
+    let len = null;
+    if (o._len) { if (o._len.ref) { const r = obj.get(o._len.wert); if (r) len = parseInt(r.dict.trim()); } else len = o._len.wert; }
+    if (!len || o._start + len > u8.length) { len = o._ende - o._start; while (len > 0 && (u8[o._start + len - 1] === 10 || u8[o._start + len - 1] === 13)) len--; }
+    let roh = u8.subarray(o._start, o._start + len);
+    if (/\/FlateDecode/.test(o.dict)) { try { roh = await inflate(roh); } catch (e) { roh = null; } }
+    o.stream = roh;
+  }
+  return obj;
+}
+function cmapLesen(text) {
+  const map = new Map(); let m;
+  const hex = h => parseInt(h, 16);
+  const uni = h => { let r = ''; for (let i = 0; i + 4 <= h.length; i += 4) r += String.fromCharCode(hex(h.substr(i, 4))); if (h.length === 2) r = String.fromCharCode(hex(h)); return r; };
+  const blocks = text.split(/beginbf(char|range)/);
+  for (let i = 1; i < blocks.length; i += 2) {
+    const art = blocks[i]; const body = blocks[i+1].split(/endbf(char|range)/)[0];
+    if (art === 'char') { const r = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g; while ((m = r.exec(body))) map.set(hex(m[1]), uni(m[2])); }
+    else {
+      const r = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(<([0-9a-fA-F]+)>|\[([^\]]*)\])/g;
+      while ((m = r.exec(body))) {
+        const a = hex(m[1]), b = hex(m[2]);
+        if (m[4]) { const basis = hex(m[4]); for (let c = a; c <= b; c++) map.set(c, String.fromCharCode(basis + c - a)); }
+        else { const arr = m[5].match(/<([0-9a-fA-F]+)>/g) || []; arr.forEach((x, k) => map.set(a + k, uni(x.slice(1, -1)))); }
+      }
+    }
+  }
+  return map;
+}
+function refsIn(txt) { return [...txt.matchAll(/(\d+)\s+\d+\s+R/g)].map(x => +x[1]); }
+function inhaltTokens(s) {
+  const t = []; let i = 0; const n = s.length;
+  while (i < n) {
+    const c = s[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === '%') { while (i < n && s[i] !== '\n' && s[i] !== '\r') i++; continue; }
+    if (c === '(') { let tief = 1, r = ''; i++; while (i < n && tief > 0) { const d = s[i]; if (d === '\\') { const e = s[i+1]; const esc2 = { n:'\n', r:'\r', t:'\t', b:'\b', f:'\f', '(':'(', ')':')', '\\':'\\' }; if (esc2[e] !== undefined) { r += esc2[e]; i += 2; } else if (/[0-7]/.test(e)) { let o = ''; i++; while (o.length < 3 && /[0-7]/.test(s[i])) o += s[i++]; r += String.fromCharCode(parseInt(o, 8)); } else { i += 2; } continue; } if (d === '(') tief++; if (d === ')') { tief--; if (!tief) { i++; break; } } r += d; i++; } t.push({ s:r, art:'lit' }); continue; }
+    if (c === '<' && s[i+1] !== '<') { const e = s.indexOf('>', i); t.push({ s:s.slice(i+1, e).replace(/\s/g, ''), art:'hex' }); i = e + 1; continue; }
+    if (c === '<' || c === '>') { t.push({ op:s.substr(i, 2) }); i += 2; continue; }
+    if (c === '[' || c === ']') { t.push({ op:c }); i++; continue; }
+    if (c === '/') { let j = i + 1; while (j < n && !/[\s\/\[\]<>()%]/.test(s[j])) j++; t.push({ name:s.slice(i+1, j) }); i = j; continue; }
+    let j = i; while (j < n && !/[\s\/\[\]<>()%]/.test(s[j])) j++;
+    const w = s.slice(i, j); i = j === i ? i + 1 : j;
+    if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(w)) t.push({ num:parseFloat(w) }); else t.push({ op:w });
+  }
+  return t;
+}
+function textAusInhalt(s, fonts, items) {
+  const t = inhaltTokens(s); let stack = [];
+  let font = null, size = 10, tm = [1,0,0,1,0,0], lm = [1,0,0,1,0,0], tl = 0;
+  const decode = tok => {
+    const f = fonts[font] || { zweiByte:false, map:null };
+    if (tok.art === 'hex') {
+      const h = tok.s; let r = ''; const step = f.zweiByte ? 4 : 2;
+      for (let i = 0; i + step <= h.length; i += step) { const c = parseInt(h.substr(i, step), 16); r += f.map && f.map.has(c) ? f.map.get(c) : (f.zweiByte ? '' : String.fromCharCode(c)); }
+      return r;
+    }
+    let r = '';
+    if (f.zweiByte) { for (let i = 0; i + 1 < tok.s.length; i += 2) { const c = tok.s.charCodeAt(i) * 256 + tok.s.charCodeAt(i+1); r += f.map && f.map.has(c) ? f.map.get(c) : ''; } }
+    else for (const ch of tok.s) { const c = ch.charCodeAt(0); r += f.map && f.map.has(c) ? f.map.get(c) : ch; }
+    return r;
+  };
+  const ausgabe = text => { if (text) items.push({ x:tm[4], y:tm[5], text, size: size * Math.abs(tm[3] || tm[0] || 1) }); };
+  for (let k = 0; k < t.length; k++) {
+    const x = t[k];
+    if (x.op === undefined || x.op === '[' ) { if (x.op === '[') { const arr = []; k++; while (k < t.length && t[k].op !== ']') { arr.push(t[k]); k++; } stack.push({ arr }); } else stack.push(x); continue; }
+    const op = x.op;
+    const nums = () => stack.map(v => v.num);
+    if (op === 'BT') { tm = [1,0,0,1,0,0]; lm = [1,0,0,1,0,0]; }
+    else if (op === 'Tf') { font = stack[0] && stack[0].name; size = stack[1] ? stack[1].num : size; }
+    else if (op === 'Tm') { const v = nums(); tm = v.slice(0, 6); lm = tm.slice(); }
+    else if (op === 'Td' || op === 'TD') { const [tx, ty] = nums(); if (op === 'TD') tl = -ty; lm = [lm[0], lm[1], lm[2], lm[3], lm[4] + tx * lm[0] + ty * lm[2], lm[5] + tx * lm[1] + ty * lm[3]]; tm = lm.slice(); }
+    else if (op === 'TL') { tl = nums()[0]; }
+    else if (op === 'T*') { lm = [lm[0], lm[1], lm[2], lm[3], lm[4] - tl * lm[2], lm[5] - tl * lm[3]]; tm = lm.slice(); }
+    else if (op === 'Tj' || op === "'" || op === '"') { const s0 = stack[stack.length - 1]; if (op !== 'Tj') { lm = [lm[0], lm[1], lm[2], lm[3], lm[4] - tl * lm[2], lm[5] - tl * lm[3]]; tm = lm.slice(); } if (s0 && s0.s !== undefined) ausgabe(decode(s0)); }
+    else if (op === 'TJ') {
+      const a = stack[stack.length - 1]; let text = '';
+      if (a && a.arr) for (const e of a.arr) { if (e.s !== undefined) text += decode(e); else if (e.num !== undefined && e.num < -250) text += ' '.repeat(Math.max(1, Math.round(-e.num / 600))); }
+      ausgabe(text);
+    }
+    stack = [];
+  }
+}
+async function pdfTextZeilen(buf) {
+  const obj = await pdfObjekte(buf);
+  const get = n => obj.get(n);
+  const fontInfo = n => {
+    const o = get(n); if (!o) return { zweiByte:false, map:null };
+    const zweiByte = /\/Type0/.test(o.dict) || /Identity-H/.test(o.dict);
+    const tu = /\/ToUnicode\s+(\d+)\s+\d+\s+R/.exec(o.dict);
+    let map = null; if (tu && get(+tu[1]) && get(+tu[1]).stream) map = cmapLesen(latin1(get(+tu[1]).stream));
+    return { zweiByte, map };
+  };
+  const resFonts = (dict) => {
+    let res = /\/Resources\s*(\d+)\s+\d+\s+R/.exec(dict); let rtxt = res ? (get(+res[1]) || {}).dict || '' : dict;
+    let fm = /\/Font\s*(\d+)\s+\d+\s+R/.exec(rtxt); let ftxt = fm ? (get(+fm[1]) || {}).dict || '' : rtxt;
+    const blk = /\/Font\s*<<([\s\S]*?)>>/.exec(ftxt); const quelle = blk ? blk[1] : ftxt;
+    const fonts = {}; for (const m of quelle.matchAll(/\/([\w.+-]+)\s+(\d+)\s+\d+\s+R/g)) fonts[m[1]] = fontInfo(+m[2]);
+    return fonts;
+  };
+  // Seiten in Reihenfolge über den Seitenbaum
+  const seiten = [];
+  const kat = [...obj.values()].find(o => /\/Type\s*\/Catalog/.test(o.dict));
+  const besuchen = (n, geerbt) => {
+    const o = get(n); if (!o) return;
+    if (/\/Type\s*\/Pages/.test(o.dict)) { const kids = /\/Kids\s*\[([^\]]*)\]/.exec(o.dict); const fonts = /\/Resources/.test(o.dict) ? resFonts(o.dict) : geerbt; if (kids) refsIn(kids[1]).forEach(k => besuchen(k, fonts)); }
+    else if (/\/Type\s*\/Page\b/.test(o.dict)) seiten.push({ o, fonts: /\/Resources/.test(o.dict) ? resFonts(o.dict) : geerbt });
+  };
+  if (kat) { const p = /\/Pages\s+(\d+)\s+\d+\s+R/.exec(kat.dict); if (p) besuchen(+p[1], {}); }
+  const ergebnis = [];
+  const zeilenBauen = items => {
+    if (!items.length) return [];
+    const groesse = items.reduce((s, i) => s + i.size, 0) / items.length || 10;
+    const cw = groesse * 0.6; const x0 = Math.min(...items.map(i => i.x));
+    const gruppen = new Map();
+    for (const it of items) { const key = Math.round(it.y / (groesse * 0.4)); if (!gruppen.has(key)) gruppen.set(key, []); gruppen.get(key).push(it); }
+    const keys = [...gruppen.keys()].sort((a, b) => a - b);
+    // y wächst je nach Matrix nach unten oder oben: Reihenfolge über die Lage im Dokument bestimmen
+    const abwaerts = items.length > 1 && items[0].y < items[items.length - 1].y;
+    if (!abwaerts) keys.reverse();
+    return keys.map(k => { const g = gruppen.get(k).sort((a, b) => a.x - b.x); let z = ''; for (const it of g) { const col = Math.max(0, Math.round((it.x - x0) / cw)); if (z.length < col) z = z.padEnd(col, ' '); else if (z.length > col && z.length) z += ' '; z += it.text; } return z.replace(/\s+$/, ''); });
+  };
+  if (seiten.length) {
+    for (const sei of seiten) {
+      const items = [];
+      const c = /\/Contents\s*(\[[^\]]*\]|\d+\s+\d+\s+R)/.exec(sei.o.dict);
+      const refs = c ? refsIn(c[1]) : [];
+      const teile = refs.map(r => get(r)).filter(o => o && o.stream).map(o => latin1(o.stream)).join('\n');
+      textAusInhalt(teile, sei.fonts, items);
+      ergebnis.push(zeilenBauen(items));
+    }
+  } else {
+    // Ersatz: alle Inhaltsströme der Reihe nach, alle Zeichentabellen zusammengeführt
+    const map = new Map(); for (const o of obj.values()) if (o.stream) { const t = latin1(o.stream.subarray(0, 200)); if (/begincmap/.test(t)) cmapLesen(latin1(o.stream)).forEach((v, k) => map.set(k, v)); }
+    const fonts = new Proxy({}, { get: () => ({ zweiByte: map.size > 0 && [...map.keys()].some(k => k > 255), map }) });
+    for (const o of obj.values()) if (o.stream) { const t = latin1(o.stream); if (/\bBT\b/.test(t) && /T[jJ]\b/.test(t)) { const items = []; textAusInhalt(t, fonts, items); ergebnis.push(zeilenBauen(items)); } }
+  }
+  return ergebnis;
+}
+function inventurAusZeilen(seiten) {
+  const inv = { id:neueId('i'), kopf:{}, positionen:[], spalteLort:54, eingelesen:jetztIso() };
+  const kopfFelder = { 'Werk':'werk', 'Bezeichnung':'werkname', 'Inventurbeleg':'beleg', 'Angelegt von':'angelegtVon', 'Geplantes Zähldatum':'zaehldatum', 'Inventurreferenz':'referenz', 'Inventurnummer':'inventurnummer', 'Geschäftsjahr':'jahr' };
+  const gesehen = new Set();
+  for (const zeilen of seiten) {
+    for (let i = 0; i < zeilen.length; i++) {
+      const z = zeilen[i];
+      const km = /^(Werk|Bezeichnung|Inventurbeleg|Angelegt von|Geplantes Zähldatum|Inventurreferenz|Inventurnummer|Geschäftsjahr)\s*:\s*(.*)$/.exec(z.trim());
+      if (km) { inv.kopf[kopfFelder[km[1]]] = km[2].trim(); continue; }
+      if (/^Pos\s+Material/.test(z) && z.indexOf('LOrt') > 0) { inv.spalteLort = z.indexOf('LOrt'); continue; }
+      const pm = /^(\d{1,4})\s+(\S+)/.exec(z);
+      if (pm && !/^\d{2}\.\d{2}\./.test(pm[2])) {
+        const sp = inv.spalteLort;
+        const rest = z.length > sp ? z.slice(sp).trim().split(/\s+/) : [];
+        const charge = z.slice(pm[0].length, Math.min(sp, z.length)).trim();
+        let text = '', bestandsart = '', status = '', me = '', j = i + 1;
+        if (j < zeilen.length) { const t = zeilen[j]; text = t.slice(0, Math.min(sp, t.length)).trim(); bestandsart = t.length > sp ? t.slice(sp).trim() : ''; j++; }
+        for (; j < Math.min(zeilen.length, i + 5); j++) {
+          const t = zeilen[j]; if (/^\s*-{10,}/.test(t) || /^(\d{1,4})\s+\S+/.test(t)) break;
+          const sm = /^\s*(.*?)\s*(?:_{3,}|\s{2,}[\d.,]+)\s*([A-Za-zÄÖÜäöü]{1,4})\s*$/.exec(t);
+          if (sm && t.trim()) { status = sm[1].trim(); me = sm[2]; break; }
+          if (t.trim()) status = t.trim();
+        }
+        const pos = pm[1].padStart(3, '0');
+        if (gesehen.has(pos)) continue; gesehen.add(pos);
+        inv.positionen.push({ pos, artnr:pm[2], charge, lort:rest[0] || '', lagerplatz:rest.slice(1).join(' '), text, bestandsart, status, me: me || 'ST', menge:null });
+      }
+    }
+  }
+  return inv;
+}
+async function inventurPdfLesen(datei) {
+  const buf = await datei.arrayBuffer();
+  const seiten = await pdfTextZeilen(buf);
+  const inv = inventurAusZeilen(seiten);
+  inv.dateiname = datei.name;
+  if (!inv.positionen.length) throw new Error('In der PDF wurden keine Inventurpositionen gefunden. Ist es ein SAP-Inventurbeleg (kein Scan)?');
+  return inv;
+}
+
+/* =====================================================================
+   Inventur: abgleichen, ergänzen, unterschreiben, ausgeben
+   ===================================================================== */
+let inv = null; // aktuelle Inventur
+const artikelZuNr = nr => daten.artikel.filter(a => a.artnr === nr);
+function bestandFuer(nr, mitSchwarz) { const l = artikelZuNr(nr); if (!l.length) return null; return l.reduce((s, a) => s + summe(a, 'lager') + (mitSchwarz ? summe(a, 'schwarz') : 0), 0); }
+
+$('#btnInventur').onclick = () => { $('#dateiPdf').value = ''; $('#dateiPdf').click(); };
+$('#dateiPdf').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const neu = await inventurPdfLesen(f);
+    const alt = daten.inventuren.find(x => x.kopf.beleg && x.kopf.beleg === neu.kopf.beleg);
+    if (alt && !confirm(`Inventurbeleg ${neu.kopf.beleg} wurde schon am ${new Date(alt.eingelesen).toLocaleDateString('de-DE')} eingelesen.\nNeu einlesen und den aktuellen Bestand erneut übernehmen?`)) { inventurZeigen(alt); return; }
+    neu.mitSchwarz = false; neu.datum = heute();
+    neu.positionen.forEach(p => { const b = bestandFuer(p.artnr, false); p.bekannt = b !== null; p.menge = b; });
+    inventurZeigen(neu);
+    const fehlend = neu.positionen.filter(p => !p.bekannt);
+    if (fehlend.length) fehlendeAbfragen(fehlend);
+  } catch (err) { console.error(err); alert('Die Inventur-PDF konnte nicht gelesen werden.\n\n' + err.message); }
+});
+
+function fehlendeAbfragen(fehlend) {
+  const d = dialog(`<h2>Artikel nicht in deinen Daten</h2><div class="inhalt">
+    <p>${fehlend.length} Position${fehlend.length > 1 ? 'en' : ''} der Inventurliste ${fehlend.length > 1 ? 'sind' : 'ist'} nicht in deinen Ersatzteilen. Welche Anzahl soll eingetragen werden – und soll der Artikel angelegt werden?</p>
+    <div class="tabwrap"><table class="invtab"><thead><tr><th>Pos</th><th>Material</th><th>Kurztext</th><th class="zahl">Anzahl</th><th>ME</th><th>Artikel anlegen</th></tr></thead><tbody>
+    ${fehlend.map((p, i) => `<tr><td>${p.pos}</td><td><b>${esc(p.artnr)}</b></td><td>${esc(p.text)}</td><td class="zahl"><input class="menge" data-i="${i}" inputmode="decimal" value="0"></td><td>${esc(p.me)}</td><td><label><input type="checkbox" data-anlegen="${i}"> anlegen</label></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="klein">Angelegte Artikel erhalten einen Eintrag „Inventur“ mit der eingetragenen Anzahl. Nicht angelegte Positionen werden nur in die Inventurliste übernommen.</p>
+  </div><div class="fuss"><label class="links"><input type="checkbox" id="fAlle"> alle anlegen</label><button class="btn primaer" id="fOk">Übernehmen</button></div>`);
+  const el = d.el;
+  el.querySelector('#fAlle').onchange = e => el.querySelectorAll('[data-anlegen]').forEach(c => c.checked = e.target.checked);
+  el.querySelector('#fOk').onclick = () => {
+    for (const inp of el.querySelectorAll('input.menge')) { const v = zahlLesen(inp.value); if (inp.value.trim() !== '' && isNaN(v)) { alert('Ungültige Anzahl: ' + inp.value); inp.focus(); return; } }
+    let angelegt = 0;
+    fehlend.forEach((p, i) => {
+      const v = zahlLesen(el.querySelector(`input.menge[data-i="${i}"]`).value); p.menge = isNaN(v) ? 0 : v;
+      if (el.querySelector(`[data-anlegen="${i}"]`).checked) {
+        daten.artikel.push({ id:neueId('a'), artnr:p.artnr, bezeichnung:p.text, typ:'', zusatz:[], einheit:p.me || 'ST', geaendert:jetztIso(), buchungen:[{ datum:inv.datum || heute(), lager:p.menge, schwarz:0, auftrag:'', bemerkung:'Inventur', kran:'', werknr:'', serie:'', kunde:'' }] });
+        p.bekannt = true; p.angelegt = true; angelegt++;
+      }
+    });
+    if (angelegt) { geaendert(); zeichneListe(); toast(angelegt + ' Artikel angelegt.'); }
+    d.zu(); inventurZeichnen();
+  };
+}
+
+function inventurZeigen(i) { inv = i; $('#hauptansicht').hidden = true; $('#inventuransicht').hidden = false; inventurZeichnen(); window.scrollTo(0, 0); }
+function inventurSchliessen() { inv = null; $('#inventuransicht').hidden = true; $('#hauptansicht').hidden = false; alles(); }
+function inventurZeichnen() {
+  const k = inv.kopf; const el = $('#inventuransicht');
+  const imListe = new Set(inv.positionen.map(p => p.artnr));
+  const ohne = daten.artikel.filter(a => !imListe.has(a.artnr) && summe(a, 'lager') !== 0);
+  const abw = inv.positionen.filter(p => p.bekannt && p.menge !== null && Math.abs(p.menge - bestandFuer(p.artnr, inv.mitSchwarz)) > 1e-9);
+  el.innerHTML = `
+    <div class="reihe" style="margin-top:0;align-items:center"><button class="btn" id="iZurueck">← Zurück zur Liste</button><h2 style="margin:0;font-size:19px">Inventur ${esc(k.beleg || '')}</h2>${inv.abgeschlossen ? '<span class="marke">abgeschlossen ' + esc(datumDe(inv.datum)) + '</span>' : ''}</div>
+    <div class="invkopf" style="margin-top:12px">
+      <div><span>Werk</span>${esc(k.werk || '')} ${esc(k.werkname || '')}</div>
+      <div><span>Inventurbeleg</span>${esc(k.beleg || '')}</div>
+      <div><span>Inventurnummer</span>${esc(k.inventurnummer || '')}</div>
+      <div><span>Geplantes Zähldatum</span>${esc(k.zaehldatum || '')}</div>
+      <div><span>Angelegt von</span>${esc(k.angelegtVon || '')}</div>
+      <div><span>Positionen</span>${inv.positionen.length}</div>
+    </div>
+    <div class="reihe">
+      <label><input type="checkbox" id="iSchwarz" ${inv.mitSchwarz ? 'checked' : ''}> Schwarzbestand mitzählen</label>
+      <button class="btn" id="iNeuUebernehmen">Aktuellen Bestand erneut übernehmen</button>
+      <span class="klein">${inv.positionen.filter(p => !p.bekannt).length} Position(en) nicht in deinen Daten (gelb) · ${abw.length} geänderte Menge(n) (rot)</span>
+    </div>
+    <div class="tabwrap"><table class="invtab"><thead><tr><th>Pos</th><th>Material</th><th>Materialkurztext</th><th>Mein Artikel</th><th class="zahl">Bestand</th><th class="zahl">Gezählte Menge</th><th>ME</th></tr></thead><tbody>
+    ${inv.positionen.map((p, i) => { const b = bestandFuer(p.artnr, inv.mitSchwarz); const ar = artikelZuNr(p.artnr)[0]; const kl = !p.bekannt ? 'fehlt' : (b !== null && p.menge !== null && Math.abs(p.menge - b) > 1e-9 ? 'abw' : ''); return `<tr class="${kl}"><td>${p.pos}</td><td><b>${esc(p.artnr)}</b></td><td>${esc(p.text)}</td><td class="klein">${ar ? esc(bezeichnungVoll(ar)) : (p.bekannt ? '' : 'nicht vorhanden')}${p.angelegt ? ' <span class="marke">neu angelegt</span>' : ''}</td><td class="zahl">${b === null ? '–' : zahlDe(b)}</td><td class="zahl"><input class="menge" data-p="${i}" inputmode="decimal" value="${p.menge === null ? '' : esc(zahlDe(p.menge))}"></td><td>${esc(p.me)}</td></tr>`; }).join('')}
+    </tbody></table></div>
+    ${ohne.length ? `<div class="box"><h3>Mit Lagerbestand, aber nicht in dieser Inventurliste (${ohne.length})</h3><div class="klein">${ohne.map(a => `${esc(a.artnr)} ${esc(bezeichnungVoll(a))} (${zahlDe(summe(a, 'lager'))})`).join(' · ')}</div></div>` : ''}
+    <div class="box"><h3>Datum und Unterschrift</h3>
+      <div class="reihe" style="margin-top:0">
+        <div class="feld"><label>Datum</label><input type="date" id="iDatum" value="${esc(inv.datum || heute())}"></div>
+        <div class="feld"><label>Name (optional, unter der Unterschrift)</label><input id="iName" value="${esc(inv.name ?? daten.einstellungen.name ?? '')}"></div>
+      </div>
+      <div style="margin-top:10px"><canvas class="unterschrift" id="iSig" width="1040" height="340"></canvas></div>
+      <div class="reihe" style="margin-top:8px">
+        <button class="btn klein" id="iSigLeer">Unterschrift löschen</button>
+        <label class="klein"><input type="checkbox" id="iSigMerken" ${daten.einstellungen.unterschrift ? 'checked' : ''}> Unterschrift für künftige Inventuren merken</label>
+      </div>
+    </div>
+    <div class="reihe">
+      <button class="btn primaer" id="iPdf">Inventurliste als PDF speichern</button>
+      <button class="btn" id="iDruck">Drucken</button>
+      <button class="btn" id="iAbschluss">${inv.abgeschlossen ? 'Änderungen speichern' : 'Inventur abschließen'}</button>
+      <span class="klein">„Abschließen“ legt die Inventur in den Daten ab und trägt geänderte Mengen als Eintrag „Inventur“ beim Artikel ein.</span>
+    </div>`;
+  el.querySelector('#iZurueck').onclick = () => { if (!inv.abgeschlossen && !confirm('Inventur noch nicht abgeschlossen. Trotzdem zurück? (Die eingelesene Liste wird verworfen.)')) return; inventurSchliessen(); };
+  el.querySelector('#iSchwarz').onchange = e => { inv.mitSchwarz = e.target.checked; uebernehmen(); };
+  el.querySelector('#iNeuUebernehmen').onclick = () => uebernehmen();
+  el.querySelectorAll('input.menge').forEach(inp => inp.addEventListener('change', () => { const v = zahlLesen(inp.value); const p = inv.positionen[+inp.dataset.p]; if (inp.value.trim() === '') p.menge = null; else if (isNaN(v)) { alert('Ungültige Menge'); inp.value = p.menge === null ? '' : zahlDe(p.menge); return; } else p.menge = v; inventurZeichnen(); }));
+  el.querySelector('#iDatum').onchange = e => inv.datum = e.target.value;
+  el.querySelector('#iName').onchange = e => inv.name = e.target.value.trim();
+  unterschriftFeld(el.querySelector('#iSig'));
+  el.querySelector('#iSigLeer').onclick = () => { inv.unterschrift = null; unterschriftFeld(el.querySelector('#iSig'), true); };
+  el.querySelector('#iSigMerken').onchange = e => { if (e.target.checked && inv.unterschrift) daten.einstellungen.unterschrift = inv.unterschrift; if (!e.target.checked) delete daten.einstellungen.unterschrift; geaendert(); };
+  el.querySelector('#iPdf').onclick = inventurPdfSpeichern;
+  el.querySelector('#iDruck').onclick = inventurDrucken;
+  el.querySelector('#iAbschluss').onclick = inventurAbschliessen;
+  if (!inv.unterschrift && daten.einstellungen.unterschrift) inv.unterschrift = daten.einstellungen.unterschrift;
+  if (inv.unterschrift) zeichneBild(el.querySelector('#iSig'), inv.unterschrift);
+}
+function uebernehmen() { inv.positionen.forEach(p => { const b = bestandFuer(p.artnr, inv.mitSchwarz); if (b !== null) { p.bekannt = true; p.menge = b; } }); inventurZeichnen(); toast('Aktueller Bestand übernommen.'); }
+
+/* Unterschriftenfeld (Maus, Finger, Stift) */
+function unterschriftFeld(cv, leeren) {
+  const g = cv.getContext('2d');
+  if (leeren) g.clearRect(0, 0, cv.width, cv.height);
+  if (cv._bereit) return; cv._bereit = true;
+  let zeichnet = false, letzte = null;
+  const punkt = e => { const r = cv.getBoundingClientRect(); return { x:(e.clientX - r.left) * cv.width / r.width, y:(e.clientY - r.top) * cv.height / r.height }; };
+  cv.addEventListener('pointerdown', e => { zeichnet = true; letzte = punkt(e); cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+  cv.addEventListener('pointermove', e => { if (!zeichnet) return; const p = punkt(e); g.strokeStyle = '#0a2a8a'; g.lineWidth = 5; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(letzte.x, letzte.y); g.lineTo(p.x, p.y); g.stroke(); letzte = p; e.preventDefault(); });
+  const ende = () => { if (!zeichnet) return; zeichnet = false; inv.unterschrift = cv.toDataURL('image/png'); if ($('#iSigMerken') && $('#iSigMerken').checked) { daten.einstellungen.unterschrift = inv.unterschrift; geaendert(); } };
+  cv.addEventListener('pointerup', ende); cv.addEventListener('pointercancel', ende); cv.addEventListener('pointerleave', ende);
+}
+function zeichneBild(cv, url) { const img = new Image(); img.onload = () => { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height); }; img.src = url; }
+
+function inventurPruefen() {
+  const leer = inv.positionen.filter(p => p.menge === null);
+  if (leer.length && !confirm(`${leer.length} Position(en) ohne gezählte Menge (z. B. Pos ${leer[0].pos}). Trotzdem fortfahren?`)) return false;
+  if (!inv.unterschrift && !confirm('Es ist noch keine Unterschrift vorhanden. Trotzdem fortfahren?')) return false;
+  inv.datum = $('#iDatum').value || heute(); inv.name = $('#iName').value.trim();
+  if (inv.name) daten.einstellungen.name = inv.name;
+  return true;
+}
+function inventurAbschliessen() {
+  if (!inventurPruefen()) return;
+  const korrekturen = inv.positionen.filter(p => p.bekannt && p.menge !== null && Math.abs(p.menge - bestandFuer(p.artnr, false) - (inv.mitSchwarz ? schwarzFuer(p.artnr) : 0)) > 1e-9);
+  if (korrekturen.length && !inv.abgeschlossen) {
+    if (confirm(`${korrekturen.length} gezählte Menge(n) weichen vom Bestand ab.\nSoll die Differenz jeweils als Eintrag „Inventur“ (Lager) beim Artikel eingetragen werden?`)) {
+      korrekturen.forEach(p => { const a = artikelZuNr(p.artnr)[0]; const diff = p.menge - bestandFuer(p.artnr, inv.mitSchwarz); if (a && diff) (a.geaendert = jetztIso(), a.buchungen).push({ datum:inv.datum, lager:Math.round(diff * 1000) / 1000, schwarz:0, auftrag:'', bemerkung:'Inventur', kran:'', werknr:'', serie:'', kunde:'' }); });
+    }
+  }
+  inv.abgeschlossen = true;
+  inv.gespeichert = jetztIso();
+  const kopie = JSON.parse(JSON.stringify(inv));
+  const i = daten.inventuren.findIndex(x => x.id === inv.id || (x.kopf.beleg && x.kopf.beleg === inv.kopf.beleg));
+  if (i >= 0) daten.inventuren[i] = kopie; else daten.inventuren.push(kopie);
+  geaendert(); inventurZeichnen(); toast('Inventur gespeichert.');
+}
+function schwarzFuer(nr) { return artikelZuNr(nr).reduce((s, a) => s + summe(a, 'schwarz'), 0); }
+
+/* Liste der früheren Inventuren */
+$('#btnInventuren').onclick = () => {
+  const l = daten.inventuren.slice().sort((a, b) => (b.datum || '').localeCompare(a.datum || ''));
+  const d = dialog(`<h2>Inventuren</h2><div class="inhalt">${l.length ? `<table class="invtab"><thead><tr><th>Datum</th><th>Beleg</th><th>Inventurnummer</th><th class="zahl">Positionen</th><th></th></tr></thead><tbody>${l.map(x => `<tr><td>${esc(datumDe(x.datum))}</td><td>${esc(x.kopf.beleg || '')}</td><td>${esc(x.kopf.inventurnummer || '')}</td><td class="zahl">${x.positionen.length}</td><td><button class="btn klein" data-inv="${x.id}">Öffnen</button></td></tr>`).join('')}</tbody></table>` : '<p>Noch keine Inventur abgeschlossen. Mit „Inventur-PDF einlesen“ beginnen.</p>'}</div><div class="fuss"><button class="btn" id="lZu">Schließen</button></div>`, true);
+  d.el.querySelector('#lZu').onclick = d.zu;
+  d.el.querySelectorAll('[data-inv]').forEach(b => b.onclick = () => { d.zu(); inventurZeigen(JSON.parse(JSON.stringify(daten.inventuren.find(x => x.id === b.dataset.inv)))); });
+};
+
+/* ---------- Layout der Inventurliste (wie SAP-Beleg) ---------- */
+const BREITE = 78, PRO_SEITE = 8;
+function seitenModell(i) {
+  const k = i.kopf, sp = Math.min(i.spalteLort || 54, 60);
+  const strich = '-'.repeat(BREITE);
+  const kopf = [
+    ['Werk', k.werk], ['Bezeichnung', k.werkname], ['Inventurbeleg', k.beleg], ['Angelegt von', k.angelegtVon],
+    ['Geplantes Zähldatum', k.zaehldatum], ['Inventurreferenz', k.referenz], ['Inventurnummer', k.inventurnummer]
+  ].filter(x => x[1] !== undefined && x[1] !== '').map(x => [{ t:x[0].padEnd(20) + ': ' + (x[1] || '') }]);
+  kopf.push([{ t:strich }]);
+  kopf.push([{ t:'Pos Material             Charge'.padEnd(sp) + 'LOrt Lagerplatz' }]);
+  kopf.push([{ t:'    Materialkurztext'.padEnd(sp) + 'Bestandsart' }]);
+  kopf.push([{ t:'    Status der Position'.padEnd(sp) + 'gezählte Menge  ME' }]);
+  kopf.push([{ t:strich }]);
+  const seiten = [];
+  for (let s = 0; s < i.positionen.length; s += PRO_SEITE) {
+    const z = kopf.slice();
+    i.positionen.slice(s, s + PRO_SEITE).forEach((p, n) => {
+      if (n) z.push([{ t:strich }]);
+      z.push([{ t:(p.pos + ' ' + p.artnr + (p.charge ? '  ' + p.charge : '')).padEnd(sp) + [p.lort, p.lagerplatz].filter(Boolean).join(' ') }]);
+      z.push([{ t:('    ' + (p.text || '')).slice(0, sp - 1).padEnd(sp) + (p.bestandsart || '') }]);
+      z.push([{ t:'' }]);
+      z.push([{ t:('    ' + (p.status || 'noch nicht gezählt')).padEnd(sp) }, { menge: p.menge === null ? '' : zahlDe(p.menge), w:15 }, { t:' ' + (p.me || '') }]);
+    });
+    seiten.push(z);
+  }
+  return seiten;
+}
+
+/* ---------- Drucken (HTML) ---------- */
+function inventurDrucken() {
+  if (!inventurPruefen()) return;
+  const seiten = seitenModell(inv);
+  const fuss = `<div class="fusszeile">${' '.repeat(17)}<span style="border-bottom:1px solid #000;display:inline-block;width:17ch">   ${esc(datumDe(inv.datum))}</span>   <span style="border-bottom:1px solid #000;display:inline-block;width:32ch;height:1.2em"></span>\n${' '.repeat(23)}Datum${' '.repeat(19)}Unterschrift\n${' '.repeat(37 + Math.max(0, Math.floor((32 - (inv.name || '').length) / 2)))}${esc(inv.name || '')}</div>`;
+  const sig = inv.unterschrift ? `<img class="sig" src="${inv.unterschrift}" style="left:44ch;bottom:calc(6mm + 2.3em)">` : '';
+  $('#druck').innerHTML = seiten.map(z => `<div class="druckseite">${z.map(seg => seg.map(x => x.menge !== undefined ? `<span class="menge">${esc(x.menge.padStart(x.w)).replace(/ /g, '&nbsp;')}</span>` : esc(x.t)).join('')).join('\n')}${fuss}${sig}</div>`).join('');
+  setTimeout(() => window.print(), 50);
+}
+
+/* ---------- PDF erzeugen (ohne Fremdbibliothek) ---------- */
+const WINANSI = { '€':0x80, '‚':0x82, '„':0x84, '…':0x85, '‘':0x91, '’':0x92, '“':0x93, '”':0x94, '–':0x96, '—':0x97, '™':0x99 };
+function pdfText(s) {
+  let r = '';
+  for (const ch of String(s)) {
+    let c = ch.charCodeAt(0);
+    if (WINANSI[ch]) c = WINANSI[ch]; else if (c > 255 || (c >= 0x80 && c < 0xA0)) c = 63;
+    if (c === 40 || c === 41 || c === 92) r += '\\' + String.fromCharCode(c);
+    else if (c < 32) r += ' ';
+    else r += String.fromCharCode(c);
+  }
+  return r;
+}
+function bytesAusLatin1(s) { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; }
+async function unterschriftJpeg(url) {
+  if (!url) return null;
+  const img = new Image(); img.src = url; await img.decode();
+  const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0);
+  const b64 = cv.toDataURL('image/jpeg', 0.9).split(',')[1];
+  const bin = atob(b64); return { w:cv.width, h:cv.height, bytes:bytesAusLatin1(bin) };
+}
+async function inventurPdfBauen(i) {
+  const seiten = seitenModell(i);
+  const sig = await unterschriftJpeg(i.unterschrift);
+  const W = 595.28, H = 841.89, FS = 9.6, LH = 11.7, CW = FS * 0.6, X0 = 62, Y0 = H - 52;
+  const objekte = []; // jedes: Uint8Array-Teile
+  const add = teile => { objekte.push(teile); return objekte.length; };
+  const katalog = add(null), seitenObj = add(null);
+  const font = add(['<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>']);
+  const fontB = add(['<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>']);
+  let bild = 0;
+  if (sig) bild = add([`<< /Type /XObject /Subtype /Image /Width ${sig.w} /Height ${sig.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${sig.bytes.length} >>\nstream\n`, sig.bytes, '\nendstream']);
+  const kids = [];
+  for (const z of seiten) {
+    let c = 'BT\n';
+    z.forEach((seg, n) => {
+      const y = Y0 - n * LH; let col = 0;
+      for (const x of seg) {
+        if (x.menge !== undefined) {
+          const txt = x.menge.padStart(x.w);
+          c += `/F2 ${FS} Tf 1 0 0 1 ${(X0 + col * CW).toFixed(2)} ${y.toFixed(2)} Tm (${pdfText(txt)}) Tj\n`;
+          c += `ET ${(X0 + col * CW).toFixed(2)} ${(y - 2).toFixed(2)} m ${(X0 + (col + x.w) * CW).toFixed(2)} ${(y - 2).toFixed(2)} l 0.6 w S BT\n`;
+          col += x.w;
+        } else {
+          if (x.t) c += `/F1 ${FS} Tf 1 0 0 1 ${(X0 + col * CW).toFixed(2)} ${y.toFixed(2)} Tm (${pdfText(x.t)}) Tj\n`;
+          col += x.t.length;
+        }
+      }
+    });
+    // Fußzeile: Datum und Unterschrift
+    const yf = 92, xd = X0 + 17 * CW, xu = X0 + 37 * CW;
+    c += `/F1 ${FS} Tf 1 0 0 1 ${(xd + 3 * CW).toFixed(2)} ${(yf + 4).toFixed(2)} Tm (${pdfText(datumDe(i.datum))}) Tj\n`;
+    if (i.name) c += `/F1 ${FS} Tf 1 0 0 1 ${(xu + Math.max(0, (32 - i.name.length) / 2) * CW).toFixed(2)} ${(yf - 24).toFixed(2)} Tm (${pdfText(i.name)}) Tj\n`;
+    c += `/F1 ${FS} Tf 1 0 0 1 ${(xd + 6 * CW).toFixed(2)} ${(yf - 12).toFixed(2)} Tm (Datum) Tj\n`;
+    c += `/F1 ${FS} Tf 1 0 0 1 ${(xu + 10 * CW).toFixed(2)} ${(yf - 12).toFixed(2)} Tm (Unterschrift) Tj\nET\n`;
+    c += `${xd.toFixed(2)} ${yf.toFixed(2)} m ${(xd + 17 * CW).toFixed(2)} ${yf.toFixed(2)} l 0.6 w S\n`;
+    c += `${xu.toFixed(2)} ${yf.toFixed(2)} m ${(xu + 32 * CW).toFixed(2)} ${yf.toFixed(2)} l 0.6 w S\n`;
+    if (sig) { const bh = 46, bw = Math.min(32 * CW, bh * sig.w / sig.h); c += `q ${bw.toFixed(2)} 0 0 ${bh} ${(xu + (32 * CW - bw) / 2).toFixed(2)} ${(yf + 1).toFixed(2)} cm /Im1 Do Q\n`; }
+    const cb = bytesAusLatin1(c);
+    const inhalt = add([`<< /Length ${cb.length} >>\nstream\n`, cb, '\nendstream']);
+    const seite = add([`<< /Type /Page /Parent ${seitenObj} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${font} 0 R /F2 ${fontB} 0 R >>${bild ? ` /XObject << /Im1 ${bild} 0 R >>` : ''} >> /Contents ${inhalt} 0 R >>`]);
+    kids.push(seite);
+  }
+  objekte[katalog - 1] = ['<< /Type /Catalog /Pages ' + seitenObj + ' 0 R >>'];
+  objekte[seitenObj - 1] = [`<< /Type /Pages /Kids [${kids.map(k => k + ' 0 R').join(' ')}] /Count ${kids.length} >>`];
+  const teile = [bytesAusLatin1('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n')]; let pos = teile[0].length; const offs = [];
+  objekte.forEach((o, n) => {
+    offs.push(pos);
+    const ts = [bytesAusLatin1(`${n + 1} 0 obj\n`), ...o.map(x => typeof x === 'string' ? bytesAusLatin1(x) : x), bytesAusLatin1('\nendobj\n')];
+    ts.forEach(t => { teile.push(t); pos += t.length; });
+  });
+  const titel = pdfText('Inventur ' + (i.kopf.beleg || ''));
+  const info = `${objekte.length + 1} 0 obj\n<< /Title (${titel}) /Producer (Ersatzteile) >>\nendobj\n`;
+  offs.push(pos); teile.push(bytesAusLatin1(info)); pos += info.length;
+  let xref = `xref\n0 ${offs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+  xref += `trailer\n<< /Size ${offs.length + 1} /Root ${katalog} 0 R /Info ${offs.length} 0 R >>\nstartxref\n${pos}\n%%EOF\n`;
+  teile.push(bytesAusLatin1(xref));
+  return new Blob(teile, { type:'application/pdf' });
+}
+function inventurDateiname(i) { return `Inventur ${i.kopf.beleg || ''} ${i.datum || heute()}.pdf`.replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' '); }
+async function inventurPdfSpeichern() {
+  if (!inventurPruefen()) return;
+  try {
+    const blob = await inventurPdfBauen(inv);
+    const name = inventurDateiname(inv);
+    if (ordnerBereit) {
+      const od = await ordner.getDirectoryHandle(ORDNER_INVENTUR, { create:true });
+      const fh = await od.getFileHandle(name, { create:true }); const w = await fh.createWritable(); await w.write(blob); await w.close();
+      toast('Gespeichert in OneDrive › Ersatzteile Vito › Inventuren › ' + name, 4500);
+      window.open(URL.createObjectURL(blob), '_blank');
+    } else {
+      await dateiAusgeben(blob, name, 'Inventurliste');
+    }
+  } catch (e) { console.error(e); alert('PDF konnte nicht erstellt werden: ' + e.message); }
+}
+
+start();
+</script>
+</body>
+</html>
