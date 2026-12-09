@@ -190,7 +190,9 @@ let dateiStand = 0;          // lastModified der Datei beim letzten Laden/Speich
 let offeneZeilen = new Set();
 let sortierung = { feld:'artnr', auf:true };
 let speicherTimer = null;
-const kannOrdner = typeof window.showDirectoryPicker === 'function';
+// Ordner-Verbindung nur am PC; Chrome auf Android kennt die Funktion inzwischen auch, dort aber Datei-Auswahl nutzen
+const istHandy = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || (navigator.userAgentData && navigator.userAgentData.mobile);
+const kannOrdner = typeof window.showDirectoryPicker === 'function' && !istHandy;
 
 /* ---------- Hilfen ---------- */
 const $ = s => document.querySelector(s);
