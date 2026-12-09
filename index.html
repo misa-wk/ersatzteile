@@ -188,6 +188,8 @@ table.liste td.aktionen .btn { margin-left:6px; }
 const DATENDATEI = 'Ersatzteile-Daten.json';
 const ORDNER_INVENTUR = 'Inventuren';
 const ORDNER_SICHERUNG = 'Sicherungen';
+const ORDNER_UMLAG = 'Umlagerungen';
+const umlPdfName = beleg => `Umlagerung ${String(beleg).replace(/[\\/:*?"<>|]/g, '_')}.pdf`;
 const LS_KEY = 'ersatzteile-daten-v1';
 const LS_META = 'ersatzteile-meta-v1';
 
@@ -643,20 +645,20 @@ function zeichneListe() {
 }
 function detailHtml(a) {
   const bu = (a.buchungen || []).map((b, i) => ({ b, i })).sort((x, y) => (x.b.datum || '').localeCompare(y.b.datum || '') || x.i - y.i);
-  const zeilen = bu.map(({ b }) => `<tr><td>${esc(datumDe(b.datum))}</td><td class="zahl">${b.lager ? zahlDe(b.lager) : ''}</td><td class="zahl">${b.schwarz ? zahlDe(b.schwarz) : ''}</td><td>${esc(b.auftrag)}</td><td>${esc(b.bemerkung)}</td><td>${esc(b.serie)}</td><td>${esc(b.kran)}</td><td>${esc(b.werknr)}</td><td>${esc(b.kunde)}</td></tr>`).join('');
+  const zeilen = bu.map(({ b }) => `<tr><td>${esc(datumDe(b.datum))}</td><td class="zahl">${b.lager ? zahlDe(b.lager) : ''}</td><td class="zahl">${b.schwarz ? zahlDe(b.schwarz) : ''}</td><td>${esc(b.auftrag)}</td><td>${esc(b.bemerkung)}</td><td>${esc(b.serie)}</td><td>${esc(b.kran)}</td><td>${esc(b.werknr)}</td><td>${esc(b.kunde)}</td><td>${b.bemerkung === 'Umlagerung' && b.auftrag ? `<button class="btn klein" data-aktion="umlpdf" data-beleg="${esc(b.auftrag)}" title="Umlagerungsschein ${esc(b.auftrag)} öffnen">📄 Schein</button>` : ''}</td></tr>`).join('');
   return `<tr class="detail" data-detail="${a.id}"><td colspan="10">
     <div class="detailkopf">
       <span><b>Einheit:</b> ${esc(a.einheit || 'ST')}</span>
       ${a.zusatz && a.zusatz.length ? `<span><b>Zusatz:</b> ${esc(a.zusatz.join(' · '))}</span>` : ''}
     </div>
-    <div class="tabwrap"><table class="buch"><thead><tr><th>Datum</th><th class="zahl">Lager</th><th class="zahl">Schwarz</th><th>Auftrag</th><th>Bemerkung</th><th>Seriennummer</th><th>Kran</th><th>Werknummer</th><th>Kunde</th></tr></thead>
-    <tbody>${zeilen || '<tr><td colspan="9" class="klein">Keine Einträge.</td></tr>'}</tbody>
-    <tfoot><tr><td><b>Bestand</b></td><td class="zahl"><b>${zahlDe(summe(a,'lager'))}</b></td><td class="zahl"><b>${zahlDe(summe(a,'schwarz'))}</b></td><td colspan="6"></td></tr></tfoot></table></div>
+    <div class="tabwrap"><table class="buch"><thead><tr><th>Datum</th><th class="zahl">Lager</th><th class="zahl">Schwarz</th><th>Auftrag</th><th>Bemerkung</th><th>Seriennummer</th><th>Kran</th><th>Werknummer</th><th>Kunde</th><th></th></tr></thead>
+    <tbody>${zeilen || '<tr><td colspan="10" class="klein">Keine Einträge.</td></tr>'}</tbody>
+    <tfoot><tr><td><b>Bestand</b></td><td class="zahl"><b>${zahlDe(summe(a,'lager'))}</b></td><td class="zahl"><b>${zahlDe(summe(a,'schwarz'))}</b></td><td colspan="7"></td></tr></tfoot></table></div>
   </td></tr>`;
 }
 $('#listeBody').addEventListener('click', e => {
   const btn = e.target.closest('[data-aktion]');
-  if (btn) { e.stopPropagation(); const a = daten.artikel.find(x => x.id === btn.dataset.id); if (btn.dataset.aktion === 'bearbeiten') bearbeiten(a); else bearbeiten(a, true); return; }
+  if (btn) { e.stopPropagation(); if (btn.dataset.aktion === 'umlpdf') { umlPdfOeffnen(btn.dataset.beleg); return; } const a = daten.artikel.find(x => x.id === btn.dataset.id); if (btn.dataset.aktion === 'bearbeiten') bearbeiten(a); else bearbeiten(a, true); return; }
   const tr = e.target.closest('tr.zeile'); if (!tr) return;
   const id = tr.dataset.id; const warOffen = offeneZeilen.has(id); offeneZeilen.clear(); if (!warOffen) offeneZeilen.add(id); zeichneListe();
 });
@@ -1198,13 +1200,52 @@ async function umlagerungLesen(datei) {
   return { beleg: bel ? bel[0] : '', belegSicher: !!bel && new Set(belegKand).size === 1, datum: dat ? dat[0] : '', datumSicher: !!dat && new Set(datumKand).size === 1, positionen, dateiname: datei.name };
 }
 
+// Eingelesenen Schein in OneDrive › Apps › Ersatzteile › Umlagerungen ablegen
+async function umlPdfAblegen(datei, beleg) {
+  if (!datei || !beleg) return '';
+  const name = umlPdfName(beleg);
+  if (ordnerBereit) {
+    const od = await ordner.getDirectoryHandle(ORDNER_UMLAG, { create:true });
+    const fh = await od.getFileHandle(name, { create:true }); const w = await fh.createWritable(); await w.write(datei); await w.close();
+    return name;
+  }
+  if (cloudMoeglich && cloudAngemeldet()) {
+    const r = await cloudDateiSchreiben(ORDNER_UMLAG + '/' + name, datei);
+    if (!r.ok) throw new Error('OneDrive: ' + r.status);
+    return name;
+  }
+  return '';
+}
+async function umlPdfOeffnen(beleg) {
+  const name = umlPdfName(beleg);
+  try {
+    if (ordnerBereit) {
+      let f;
+      try { f = await (await (await ordner.getDirectoryHandle(ORDNER_UMLAG)).getFileHandle(name)).getFile(); }
+      catch { alert(`Der Umlagerungsschein „${name}“ liegt nicht im Ordner OneDrive › Apps › Ersatzteile › ${ORDNER_UMLAG}.`); return; }
+      window.open(URL.createObjectURL(new Blob([await f.arrayBuffer()], { type:'application/pdf' })), '_blank');
+      return;
+    }
+    if (cloudMoeglich && cloudAngemeldet()) {
+      const fenster = window.open('', '_blank');   // sofort öffnen, sonst blockiert der Browser das Fenster
+      const r = await graph(datenPfad(ORDNER_UMLAG + '/' + name));
+      if (r.status === 404) { if (fenster) fenster.close(); alert(`Der Umlagerungsschein „${name}“ liegt nicht in OneDrive › Apps › Ersatzteile › ${ORDNER_UMLAG}.`); return; }
+      if (!r.ok) throw new Error('OneDrive: ' + r.status);
+      const url = (await r.json())['@microsoft.graph.downloadUrl'];
+      if (fenster) fenster.location.href = url; else location.href = url;
+      return;
+    }
+    alert('Zum Öffnen des Scheins bitte zuerst mit OneDrive verbinden (bzw. am PC den Ordner freigeben).');
+  } catch (e) { console.error(e); alert('Der Schein konnte nicht geöffnet werden: ' + e.message); }
+}
+
 $('#btnUmlag').onclick = () => { $('#dateiUmlag').value = ''; $('#dateiUmlag').click(); };
 $('#dateiUmlag').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   const warte = dialog(`<h2>Umlagerungsschein</h2><div class="inhalt"><p>Lese „${esc(f.name)}“ … das dauert ein paar Sekunden.</p></div>`, true);
   await new Promise(r => setTimeout(r, 50));
   try {
-    const u = await umlagerungLesen(f);
+    const u = await umlagerungLesen(f); u.datei = f;
     warte.zu();
     if (!u.positionen.length) throw new Error('Es wurden keine Positionen mit 8-stelliger Materialnummer gefunden.');
     umlagerungDialog(u);
@@ -1236,7 +1277,7 @@ function umlagerungDialog(u) {
   el.querySelectorAll('[data-nimm]').forEach(c => c.onchange = () => c.closest('tr').classList.toggle('aus', !c.checked));
   el.querySelectorAll('input.unsicher').forEach(inp => inp.addEventListener('input', () => inp.classList.remove('unsicher')));
   el.querySelector('#uAbbr').onclick = () => d.zu();
-  el.querySelector('#uOk').onclick = () => {
+  el.querySelector('#uOk').onclick = async () => {
     const beleg = el.querySelector('#uBeleg').value.trim(); const datum = el.querySelector('#uDatum').value || heute();
     const zeilen = [];
     for (let i = 0; i < u.positionen.length; i++) {
@@ -1258,7 +1299,9 @@ function umlagerungDialog(u) {
       else { daten.artikel.push({ id:neueId('a'), artnr:z.nr, bezeichnung:z.bez, typ:'', zusatz:[], einheit:'ST', geaendert:jetztIso(), buchungen:[b] }); neu++; }
     }
     geaendert(); d.zu(); alles();
-    toast(`Umlagerung ${beleg}: ${zu} Zugänge, ${neu} Artikel neu angelegt.`, 4000);
+    let abgelegt = '';
+    try { abgelegt = await umlPdfAblegen(u.datei, beleg); } catch (e) { console.error(e); alert('Die Buchungen sind übernommen, aber der Schein konnte nicht in OneDrive abgelegt werden:\n' + e.message); }
+    toast(`Umlagerung ${beleg}: ${zu} Zugänge, ${neu} Artikel neu angelegt.` + (abgelegt ? ` Schein abgelegt unter Umlagerungen › ${abgelegt}` : ''), 5000);
   };
 }
 
