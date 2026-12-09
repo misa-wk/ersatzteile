@@ -243,7 +243,12 @@ function leereDaten() { return { programm:'Ersatzteile', version:1, geaendert:je
 function normalisieren(d) {
   if (!d || !Array.isArray(d.artikel)) throw new Error('Keine gültige Ersatzteile-Datei.');
   d.inventuren = d.inventuren || []; d.einstellungen = d.einstellungen || {}; d.geloescht = d.geloescht || [];
-  d.artikel.forEach(a => { a.id = a.id || neueId('a'); a.buchungen = a.buchungen || []; a.zusatz = a.zusatz || []; a.einheit = a.einheit || 'ST'; });
+  d.artikel.forEach(a => {
+    a.id = a.id || neueId('a'); a.buchungen = a.buchungen || []; a.zusatz = a.zusatz || []; a.einheit = a.einheit || 'ST';
+    // „Typ / Abmaße“ gehört zur Bezeichnung (Dez. 2026 zusammengeführt) – auf allen Geräten gleich, daher ohne neuen Zeitstempel
+    if (a.typ) { a.bezeichnung = [a.bezeichnung, a.typ].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(); }
+    a.typ = '';
+  });
   return d;
 }
 /* Zwei Stände (dieses Gerät / OneDrive-Datei) zusammenführen statt überschreiben.
@@ -719,7 +724,6 @@ function bearbeiten(artikel, neueBuchung) {
     <div class="inhalt">
       <div class="felder">
         <div class="feld"><label>Artikelnummer</label><input id="fArtnr" value="${esc(a.artnr)}" inputmode="numeric"></div>
-        <div class="feld"><label>Typ / Abmaße</label><input id="fTyp" value="${esc(a.typ)}"></div>
         <div class="feld"><label>Einheit</label><select id="fEinheit">${[...new Set([...EINHEITEN, a.einheit])].map(e => `<option${e === a.einheit ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></div>
       </div>
       <div class="feld" style="margin-top:10px"><label>Bezeichnung</label><input id="fBez" value="${esc(a.bezeichnung)}" style="width:100%;box-sizing:border-box"></div>
@@ -765,7 +769,7 @@ function bearbeiten(artikel, neueBuchung) {
       if (!b.lager && !b.schwarz && !b.auftrag && !b.bemerkung && !b.kran && !b.werknr && !b.serie && !b.kunde) continue;
       buchungen.push(b);
     }
-    Object.assign(a, { artnr, bezeichnung:bez, typ:el.querySelector('#fTyp').value.trim(), einheit:el.querySelector('#fEinheit').value, zusatz:el.querySelector('#fZusatz').value.split('\n').map(s => s.trim()).filter(Boolean), buchungen, geaendert:jetztIso() });
+    Object.assign(a, { artnr, bezeichnung:bez, typ:'', einheit:el.querySelector('#fEinheit').value, zusatz:el.querySelector('#fZusatz').value.split('\n').map(s => s.trim()).filter(Boolean), buchungen, geaendert:jetztIso() });
     const i = daten.artikel.findIndex(x => x.id === a.id);
     if (i >= 0) daten.artikel[i] = a; else daten.artikel.push(a);
     offeneZeilen.clear(); offeneZeilen.add(a.id);
