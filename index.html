@@ -369,6 +369,10 @@ async function zugriffErneuern() {
   } catch (e) { ordnerBereit = false; alles(); alert('Zugriff nicht möglich: ' + e.message); }
 }
 async function start() {
+  // 0. Am PC (Edge-App-Fenster) immer bildschirmfüllend öffnen
+  if (location.protocol === 'file:' && !istHandy && (window.outerWidth < screen.availWidth - 16 || window.outerHeight < screen.availHeight - 16)) {
+    try { window.moveTo(screen.availLeft || 0, screen.availTop || 0); window.resizeTo(screen.availWidth, screen.availHeight); } catch {}
+  }
   // 1. Arbeitskopie im Browser
   try { const s = localStorage.getItem(LS_KEY); if (s) { daten = normalisieren(JSON.parse(s)); const m = JSON.parse(localStorage.getItem(LS_META) || '{}'); ungesichert = !!m.ungesichert; dateiStand = m.dateiStand || 0; abgeglichen = m.abgeglichen || ''; } } catch (e) { console.warn(e); }
   // 2. PC: gemerkter OneDrive-Ordner
@@ -639,13 +643,13 @@ function zeichneListe() {
 }
 function detailHtml(a) {
   const bu = (a.buchungen || []).map((b, i) => ({ b, i })).sort((x, y) => (x.b.datum || '').localeCompare(y.b.datum || '') || x.i - y.i);
-  const zeilen = bu.map(({ b }) => `<tr><td>${esc(datumDe(b.datum))}</td><td class="zahl">${b.lager ? zahlDe(b.lager) : ''}</td><td class="zahl">${b.schwarz ? zahlDe(b.schwarz) : ''}</td><td>${esc(b.auftrag)}</td><td>${esc(b.bemerkung)}</td><td>${esc(b.kran)}</td><td>${esc(b.werknr)}</td><td>${esc(b.serie)}</td><td>${esc(b.kunde)}</td></tr>`).join('');
+  const zeilen = bu.map(({ b }) => `<tr><td>${esc(datumDe(b.datum))}</td><td class="zahl">${b.lager ? zahlDe(b.lager) : ''}</td><td class="zahl">${b.schwarz ? zahlDe(b.schwarz) : ''}</td><td>${esc(b.auftrag)}</td><td>${esc(b.bemerkung)}</td><td>${esc(b.serie)}</td><td>${esc(b.kran)}</td><td>${esc(b.werknr)}</td><td>${esc(b.kunde)}</td></tr>`).join('');
   return `<tr class="detail" data-detail="${a.id}"><td colspan="10">
     <div class="detailkopf">
       <span><b>Einheit:</b> ${esc(a.einheit || 'ST')}</span>
       ${a.zusatz && a.zusatz.length ? `<span><b>Zusatz:</b> ${esc(a.zusatz.join(' · '))}</span>` : ''}
     </div>
-    <div class="tabwrap"><table class="buch"><thead><tr><th>Datum</th><th class="zahl">Lager</th><th class="zahl">Schwarz</th><th>Auftrag</th><th>Bemerkung</th><th>Kran</th><th>Werknummer</th><th>Seriennummer</th><th>Kunde</th></tr></thead>
+    <div class="tabwrap"><table class="buch"><thead><tr><th>Datum</th><th class="zahl">Lager</th><th class="zahl">Schwarz</th><th>Auftrag</th><th>Bemerkung</th><th>Seriennummer</th><th>Kran</th><th>Werknummer</th><th>Kunde</th></tr></thead>
     <tbody>${zeilen || '<tr><td colspan="9" class="klein">Keine Einträge.</td></tr>'}</tbody>
     <tfoot><tr><td><b>Bestand</b></td><td class="zahl"><b>${zahlDe(summe(a,'lager'))}</b></td><td class="zahl"><b>${zahlDe(summe(a,'schwarz'))}</b></td><td colspan="6"></td></tr></tfoot></table></div>
   </td></tr>`;
@@ -654,7 +658,7 @@ $('#listeBody').addEventListener('click', e => {
   const btn = e.target.closest('[data-aktion]');
   if (btn) { e.stopPropagation(); const a = daten.artikel.find(x => x.id === btn.dataset.id); if (btn.dataset.aktion === 'bearbeiten') bearbeiten(a); else bearbeiten(a, true); return; }
   const tr = e.target.closest('tr.zeile'); if (!tr) return;
-  const id = tr.dataset.id; offeneZeilen.has(id) ? offeneZeilen.delete(id) : offeneZeilen.add(id); zeichneListe();
+  const id = tr.dataset.id; const warOffen = offeneZeilen.has(id); offeneZeilen.clear(); if (!warOffen) offeneZeilen.add(id); zeichneListe();
 });
 $('#liste thead').addEventListener('click', e => { const th = e.target.closest('th[data-sort]'); if (!th) return; const f = th.dataset.sort; sortierung = { feld:f, auf: sortierung.feld === f ? !sortierung.auf : true }; zeichneListe(); });
 $('#suche').addEventListener('input', zeichneListe);
@@ -679,9 +683,9 @@ function buchungZeile(b) {
     <td><input class="z" data-f="schwarz" inputmode="decimal" value="${b.schwarz ? esc(zahlDe(b.schwarz)) : ''}" placeholder="0"></td>
     <td><input data-f="auftrag" value="${esc(b.auftrag)}"></td>
     <td><input data-f="bemerkung" value="${esc(b.bemerkung)}" list="bemerkungen"></td>
+    <td><input data-f="serie" value="${esc(b.serie)}"></td>
     <td><input data-f="kran" value="${esc(b.kran)}"></td>
     <td><input data-f="werknr" value="${esc(b.werknr)}"></td>
-    <td><input data-f="serie" value="${esc(b.serie)}"></td>
     <td><input data-f="kunde" value="${esc(b.kunde)}"></td>
     <td><button class="btn klein gefahr" data-weg title="Zeile löschen">✕</button></td></tr>`;
 }
@@ -701,7 +705,7 @@ function bearbeiten(artikel, neueBuchung) {
       <div class="feld" style="margin-top:10px"><label>Bezeichnung</label><input id="fBez" value="${esc(a.bezeichnung)}" style="width:100%;box-sizing:border-box"></div>
       <div class="feld" style="margin-top:10px"><label>Zusatzinformationen (eine je Zeile)</label><textarea id="fZusatz">${esc((a.zusatz || []).join('\n'))}</textarea></div>
       <div class="abschnitt">Einträge (Zugänge positiv, Entnahmen negativ) <button class="btn klein" id="plusZeile">＋ Eintrag</button></div>
-      <div class="tabwrap"><table class="edit"><thead><tr><th style="width:140px">Datum</th><th style="width:80px">Lager</th><th style="width:80px">Schwarz</th><th>Auftrag</th><th>Bemerkung</th><th>Kran</th><th>Werknummer</th><th>Seriennr.</th><th>Kunde</th><th></th></tr></thead>
+      <div class="tabwrap"><table class="edit"><thead><tr><th style="width:140px">Datum</th><th style="width:80px">Lager</th><th style="width:80px">Schwarz</th><th>Auftrag</th><th>Bemerkung</th><th>Seriennr.</th><th>Kran</th><th>Werknummer</th><th>Kunde</th><th></th></tr></thead>
       <tbody id="eBody">${sortiert.map(buchungZeile).join('')}</tbody></table></div>
       <datalist id="bemerkungen"><option>Inventur</option><option>Einlagerung</option><option>Entnahme</option><option>Umlagerung</option><option>Eingang</option><option>Berichtigung</option></datalist>
       <div class="klein" id="eSumme" style="margin-top:8px"></div>
@@ -744,7 +748,7 @@ function bearbeiten(artikel, neueBuchung) {
     Object.assign(a, { artnr, bezeichnung:bez, typ:el.querySelector('#fTyp').value.trim(), einheit:el.querySelector('#fEinheit').value, zusatz:el.querySelector('#fZusatz').value.split('\n').map(s => s.trim()).filter(Boolean), buchungen, geaendert:jetztIso() });
     const i = daten.artikel.findIndex(x => x.id === a.id);
     if (i >= 0) daten.artikel[i] = a; else daten.artikel.push(a);
-    offeneZeilen.add(a.id);
+    offeneZeilen.clear(); offeneZeilen.add(a.id);
     geaendert(); d.zu(); alles();
     toast(neu ? 'Artikel angelegt.' : 'Gespeichert.');
   };
@@ -1105,12 +1109,39 @@ function umlFolgeLesen(bmp, k, seite, xPt, yPt, breitePt) {
     s += z && z.s > 0.45 ? z.z : '?'; }
   return s;
 }
+// Materialnummern direkt aus dem Bild: fett gedruckte 8-stellige Zahl in der Spalte „Material“ (Haken links davor stören nicht)
+function umlNrZeilen(bmp, k, seite, matX) {
+  const x0 = Math.round((matX - 12) * k), w = Math.round(75 * k);
+  const d = umlBand(bmp, x0, 0, w, bmp.height, 90);
+  const a = Math.round(30 * k), e = Math.round(55 * k);   // Zeilen nur im rechten Teil der Nummer suchen
+  const rows = []; for (let y = 0; y < d.h; y++) { let c = 0; for (let x = a; x < e; x++) c += d.m[y * d.w + x]; rows.push(c); }
+  const res = []; let y = 0;
+  while (y < d.h) {
+    if (!rows[y]) { y++; continue; } const o = y; while (y < d.h && rows[y]) y++; const u = y; const h = u - o;
+    if (h < 6.5 * k || h > 9.5 * k) continue;
+    const sp = []; for (let x = 0; x < d.w; x++) { let c = 0; for (let yy = o; yy < u; yy++) c += d.m[yy * d.w + x]; sp.push(c); }
+    let r = Math.round(62 * k); while (r > a && !sp[r - 1]) r--;
+    let frei = 0; for (let x = r; x < d.w; x++) frei += sp[x];
+    if (frei) continue;   // Text läuft weiter → Bezeichnungszeile, keine Nummer
+    const px = Math.round(h / 0.72); const dw = umlMuster('0', px, true).w;
+    const ziff = []; let x = r - 1, leer = 0;
+    while (x >= 0 && ziff.length < 8) {
+      if (!sp[x]) { x--; leer++; if (leer > px * 0.5) break; continue; }
+      const ee = x + 1; let aa = x; while (aa > 0 && sp[aa - 1]) aa--;
+      if (ee - aa > dw * 1.25) aa = ee - Math.round(dw * 1.05);
+      const z = umlZeichen(d, aa, ee, o, u, px, '0123456789', [true]);
+      if (!z || z.s < 0.4) break; ziff.unshift(z); x = aa - 1; leer = 0;
+    }
+    if (ziff.length === 8) res.push({ yPt: seite.hoehe - (u + 0) / k, nr: ziff.map(z => z.z).join(''), sicher: ziff.every(z => z.s >= 0.6) });
+  }
+  return res;
+}
 const umlIsoDatum = s => { const m = /(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(s || ''); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
 
 async function umlagerungLesen(datei) {
   const seiten = await pdfTextZeilen(await datei.arrayBuffer(), true);
   if (!seiten.length || !seiten.some(s => s.items.length)) throw new Error('In der PDF wurde kein Text gefunden. Bitte beim Scannen „durchsuchbare PDF“ (Texterkennung) einstellen.');
-  const belegKand = [], datumKand = []; const positionen = [];
+  const belegKand = [], datumKand = []; const positionen = []; let matX = null;
   for (const seite of seiten) {
     let bmp = null, k = 0;
     if (seite.bild) { try { bmp = await createImageBitmap(new Blob([seite.bild], { type:'image/jpeg' })); k = bmp.width / seite.breite; } catch { bmp = null; } }
@@ -1128,19 +1159,34 @@ async function umlagerungLesen(datei) {
       const d = umlIsoDatum(s); if (d) datumKand.push(d, d);
     }
     // Positionen: 8-stellige Materialnummer in der Spalte „Material“
-    const mats = items.filter(i => { const t = i.text.trim(); return /^[13]\d{7}$/.test(t) && i.x > seite.breite * 0.13 && i.x < seite.breite * 0.3; }).sort((a, b) => b.y - a.y);
+    const kopfMat = items.find(i => i.text.trim() === 'Material'); if (kopfMat) matX = kopfMat.x;
+    const mx = matX || seite.breite * 0.171;
+    const textNr = items.filter(i => { const t = i.text.trim(); return /^[13]\d{7}$/.test(t) && i.x > seite.breite * 0.13 && i.x < seite.breite * 0.3; }).map(i => ({ y:i.y, x:i.x, nr:i.text.trim() }));
+    let mats;
+    if (bmp) {
+      // Bild ist maßgeblich; Textschicht nur zur Kontrolle (bei Haken vor der Nummer ist sie oft verstümmelt)
+      mats = umlNrZeilen(bmp, k, seite, mx).map(r => {
+        const t = textNr.find(i => Math.abs(i.y - r.yPt) < 6);
+        let artnr = r.nr, sicherNr = r.sicher;
+        if (t && t.nr !== r.nr) { sicherNr = false; if (artikelZuNr(t.nr).length && !artikelZuNr(r.nr).length) artnr = t.nr; }
+        return { y: t ? t.y : r.yPt, x: mx, artnr, sicherNr };
+      });
+      // Nummern, die nur die Textschicht kennt, trotzdem aufnehmen
+      for (const t of textNr) if (!mats.some(m => Math.abs(m.y - t.y) < 6)) mats.push({ y:t.y, x:t.x, artnr:t.nr, sicherNr:false });
+    } else mats = textNr.map(t => ({ y:t.y, x:t.x, artnr:t.nr, sicherNr:true }));
+    mats.sort((a, b) => b.y - a.y);
     for (const mi of mats) {
-      let artnr = mi.text.trim(), sicherNr = true;
-      if (bmp) { const s = umlFolgeLesen(bmp, k, seite, mi.x, mi.y, 60); const bild = /\d{8}/.exec(s); if (bild && bild[0] !== artnr) { if (artikelZuNr(bild[0]).length && !artikelZuNr(artnr).length) artnr = bild[0]; sicherNr = false; } }
+      const artnr = mi.artnr, sicherNr = mi.sicherNr;
       // Bezeichnung: erste Zeile unter der Materialnummer, die nach Text aussieht (Haken-Zeilen überspringen)
-      const bezTeile = items.filter(i => i.y < mi.y - 4 && i.y > mi.y - 30 && i.x > seite.breite * 0.13 && i.x < seite.breite * 0.75 && /[A-Za-zÄÖÜäöüß0-9]{2}/.test(i.text)).sort((a, b) => b.y - a.y);
+      const bezTeile = items.filter(i => i.y < mi.y - 7 && i.y > mi.y - 30 && i.x > seite.breite * 0.13 && i.x < seite.breite * 0.75 && /[A-Za-zÄÖÜäöüß0-9]{2}/.test(i.text)).sort((a, b) => b.y - a.y);
       let bez = '';
       for (const it of bezTeile) {
-        const zeile = items.filter(i => Math.abs(i.y - it.y) < 4 && i.x > seite.breite * 0.13 && i.x < seite.breite * 0.75 && /[A-Za-zÄÖÜäöüß0-9]/.test(i.text) && !(i.text.trim().length <= 4 && /["'\/\\{]/.test(i.text))).sort((a, b) => a.x - b.x).map(i => i.text.trim()).join(' ');
+        const zeile = items.filter(i => Math.abs(i.y - it.y) < 4 && i.x > seite.breite * 0.13 && i.x < seite.breite * 0.75 && /[A-Za-zÄÖÜäöüß0-9]/.test(i.text) && !(i.text.trim().length <= 4 && /["'\/\\{]/.test(i.text)) && !/^[a-z]$/.test(i.text.trim()) && !/^[0-9lI]\s?ST/.test(i.text.trim())).sort((a, b) => a.x - b.x).map(i => i.text.trim()).join(' ');
         if ((zeile.match(/[A-Za-zÄÖÜäöüß]/g) || []).length >= 5) { bez = zeile.replace(/\s+/g, ' ').replace(/[^A-Za-zÄÖÜäöüß0-9+)\]]+$/, '').trim(); break; }
       }
       const pos = items.filter(i => Math.abs(i.y - mi.y) < 6 && i.x < mi.x && /^\s*\d{1,3}\s*$/.test(i.text)).map(i => +i.text.trim())[0] || '';
       const m = bmp ? umlMengeLesen(bmp, k, seite, mi.y) : { menge:null, sicher:false };
+      if (bmp && !sicherNr && m.menge === null) continue;   // weder sichere Nummer noch Menge: keine Position (z. B. Kopfzeile)
       positionen.push({ pos, artnr, sicherNr, bez, menge:m.menge, sicher:m.sicher });
     }
     if (bmp && bmp.close) bmp.close();
@@ -1148,7 +1194,7 @@ async function umlagerungLesen(datei) {
   const haeufigst = l => { const c = new Map(); l.filter(Boolean).forEach(v => c.set(v, (c.get(v) || 0) + 1)); return [...c.entries()].sort((a, b) => b[1] - a[1])[0]; };
   const bel = haeufigst(belegKand), dat = haeufigst(datumKand);
   // fehlende Positionsnummern ergänzen (Umlagerung zählt 1, 3, 5 …)
-  positionen.forEach((p, i) => { if (!p.pos) p.pos = i * 2 + 1; });
+  positionen.forEach((p, i) => { const vor = i ? positionen[i - 1].pos : -1; if (!p.pos || p.pos <= vor) p.pos = vor + 2; });
   return { beleg: bel ? bel[0] : '', belegSicher: !!bel && new Set(belegKand).size === 1, datum: dat ? dat[0] : '', datumSicher: !!dat && new Set(datumKand).size === 1, positionen, dateiname: datei.name };
 }
 
