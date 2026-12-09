@@ -90,6 +90,9 @@ table.invtab td.zahl, table.invtab th.zahl { text-align:right; white-space:nowra
 table.invtab input.menge { width:90px; text-align:right; padding:5px 6px; font-size:15px; border:1px solid var(--linie); border-radius:6px; }
 table.invtab tr.fehlt td { background:#fff4d6; }
 table.invtab tr.abw td { background:#fde8ea; }
+table.invtab tr.uml td { background:#dbeafe; }
+table.invtab tr.uml.abw td, table.invtab tr.uml.fehlt td { box-shadow:inset 0 3px 0 #3b82f6, inset 0 -3px 0 #3b82f6; }
+.marke.uml { background:#3b82f6; color:#fff; }
 table.invtab input.txt { width:100%; min-width:110px; padding:5px 6px; font-size:14px; border:1px solid var(--linie); border-radius:6px; box-sizing:border-box; }
 table.invtab input.unsicher { background:#fff4d6; border-color:#e0a800; }
 table.invtab tr.aus td { opacity:.45; }
@@ -1332,8 +1335,20 @@ function fehlendeAbfragen(fehlend) {
 
 function inventurZeigen(i) { inv = i; $('#hauptansicht').hidden = true; $('#inventuransicht').hidden = false; inventurZeichnen(); window.scrollTo(0, 0); }
 function inventurSchliessen() { inv = null; $('#inventuransicht').hidden = true; $('#hauptansicht').hidden = false; alles(); }
+// EINMALIG: die drei im Dezember 2026 eingelesenen Umlagerungen in der nächsten Inventur farbig markieren.
+// Erlischt, sobald diese Inventur abgeschlossen ist (spätestens Ende 2026).
+const UMLAG_EINMALIG = ['4901438438', '4901428864', '4901424013'];
+function umlagMarkierungAktiv() { return !!inv && !inv.abgeschlossen && !(daten.einstellungen || {}).umlagMarkiertErledigt && heute() <= '2026-12-31'; }
+function umlagBelegeFuer(nr) {
+  const s = new Map();
+  for (const a of artikelZuNr(nr)) for (const b of a.buchungen || []) if (b.bemerkung === 'Umlagerung' && UMLAG_EINMALIG.includes(b.auftrag)) s.set(b.auftrag, (s.get(b.auftrag) || 0) + (Number(b.lager) || 0));
+  return [...s.entries()];
+}
 function inventurZeichnen() {
   const k = inv.kopf; const el = $('#inventuransicht');
+  const umlAn = umlagMarkierungAktiv();
+  const umlText = nr => { const l = umlAn ? umlagBelegeFuer(nr) : []; return l.length ? ` <span class="marke uml">Umlagerung ${l.map(([b, m]) => esc(b) + ' (+' + zahlDe(m) + ')').join(', ')}</span>` : ''; };
+  const umlAnzahl = umlAn ? inv.positionen.filter(p => umlagBelegeFuer(p.artnr).length).length : 0;
   const imListe = new Set(inv.positionen.map(p => p.artnr));
   const ohne = daten.artikel.filter(a => !imListe.has(a.artnr) && summe(a, 'lager') !== 0);
   const abw = inv.positionen.filter(p => p.bekannt && p.menge !== null && Math.abs(p.menge - bestandFuer(p.artnr, inv.mitSchwarz)) > 1e-9);
@@ -1350,12 +1365,12 @@ function inventurZeichnen() {
     <div class="reihe">
       <label><input type="checkbox" id="iSchwarz" ${inv.mitSchwarz ? 'checked' : ''}> Schwarzbestand mitzählen</label>
       <button class="btn" id="iNeuUebernehmen">Aktuellen Bestand erneut übernehmen</button>
-      <span class="klein">${inv.positionen.filter(p => !p.bekannt).length} Position(en) nicht in deinen Daten (gelb) · ${abw.length} geänderte Menge(n) (rot)</span>
+      <span class="klein">${inv.positionen.filter(p => !p.bekannt).length} Position(en) nicht in deinen Daten (gelb) · ${abw.length} geänderte Menge(n) (rot)${umlAn ? ` · <span style="background:#dbeafe;padding:0 4px;border-radius:4px">${umlAnzahl} aus den Umlagerungen (blau)</span>` : ''}</span>
     </div>
     <div class="tabwrap"><table class="invtab"><thead><tr><th>Pos</th><th>Material</th><th>Materialkurztext</th><th>Mein Artikel</th><th class="zahl">Bestand</th><th class="zahl">Gezählte Menge</th><th>ME</th></tr></thead><tbody>
-    ${inv.positionen.map((p, i) => { const b = bestandFuer(p.artnr, inv.mitSchwarz); const ar = artikelZuNr(p.artnr)[0]; const kl = !p.bekannt ? 'fehlt' : (b !== null && p.menge !== null && Math.abs(p.menge - b) > 1e-9 ? 'abw' : ''); return `<tr class="${kl}"><td>${p.pos}</td><td><b>${esc(p.artnr)}</b></td><td>${esc(p.text)}</td><td class="klein">${ar ? esc(bezeichnungVoll(ar)) : (p.bekannt ? '' : 'nicht vorhanden')}${p.angelegt ? ' <span class="marke">neu angelegt</span>' : ''}</td><td class="zahl">${b === null ? '–' : zahlDe(b)}</td><td class="zahl"><input class="menge" data-p="${i}" inputmode="decimal" value="${p.menge === null ? '' : esc(zahlDe(p.menge))}"></td><td>${esc(p.me)}</td></tr>`; }).join('')}
+    ${inv.positionen.map((p, i) => { const b = bestandFuer(p.artnr, inv.mitSchwarz); const ar = artikelZuNr(p.artnr)[0]; const kl = !p.bekannt ? 'fehlt' : (b !== null && p.menge !== null && Math.abs(p.menge - b) > 1e-9 ? 'abw' : ''); const um = umlText(p.artnr); return `<tr class="${kl}${um ? ' uml' : ''}"><td>${p.pos}</td><td><b>${esc(p.artnr)}</b></td><td>${esc(p.text)}</td><td class="klein">${ar ? esc(bezeichnungVoll(ar)) : (p.bekannt ? '' : 'nicht vorhanden')}${p.angelegt ? ' <span class="marke">neu angelegt</span>' : ''}${um}</td><td class="zahl">${b === null ? '–' : zahlDe(b)}</td><td class="zahl"><input class="menge" data-p="${i}" inputmode="decimal" value="${p.menge === null ? '' : esc(zahlDe(p.menge))}"></td><td>${esc(p.me)}</td></tr>`; }).join('')}
     </tbody></table></div>
-    ${ohne.length ? `<div class="box"><h3>Mit Lagerbestand, aber nicht in dieser Inventurliste (${ohne.length})</h3><div class="klein">${ohne.map(a => `${esc(a.artnr)} ${esc(bezeichnungVoll(a))} (${zahlDe(summe(a, 'lager'))})`).join(' · ')}</div></div>` : ''}
+    ${ohne.length ? `<div class="box"><h3>Mit Lagerbestand, aber nicht in dieser Inventurliste (${ohne.length})</h3><div class="klein">${ohne.map(a => `${esc(a.artnr)} ${esc(bezeichnungVoll(a))} (${zahlDe(summe(a, 'lager'))})${umlText(a.artnr)}`).join(' · ')}</div></div>` : ''}
     <div class="box"><h3>Datum und Unterschrift</h3>
       <div class="reihe" style="margin-top:0">
         <div class="feld"><label>Datum</label><input type="date" id="iDatum" value="${esc(inv.datum || heute())}"></div>
@@ -1420,6 +1435,7 @@ function inventurAbschliessen() {
       korrekturen.forEach(p => { const a = artikelZuNr(p.artnr)[0]; const diff = p.menge - bestandFuer(p.artnr, inv.mitSchwarz); if (a && diff) (a.geaendert = jetztIso(), a.buchungen).push({ datum:inv.datum, lager:Math.round(diff * 1000) / 1000, schwarz:0, auftrag:'', bemerkung:'Inventur', kran:'', werknr:'', serie:'', kunde:'' }); });
     }
   }
+  if (umlagMarkierungAktiv()) daten.einstellungen.umlagMarkiertErledigt = true;   // Markierung war nur für diese eine Inventur
   inv.abgeschlossen = true;
   inv.gespeichert = jetztIso();
   const kopie = JSON.parse(JSON.stringify(inv));
