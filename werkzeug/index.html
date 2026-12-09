@@ -88,15 +88,13 @@ table.events td{padding:5px 4px;border-bottom:1px solid #e1e8ef;vertical-align:t
 'use strict';
 /* =====================================================================
    Werkzeugausstattung – Begleit-App für Handy und iPad
-   Das PC-Programm legt "Werkzeug-Stand.json" in OneDrive › Apps › Ersatzteile ›
-   Werkzeugausstattung ab. Diese Seite liest den Stand und legt jede Änderung als eigene
+   Das PC-Programm legt "Werkzeug-Stand.json" in OneDrive › Apps › Werkzeug ab. Diese Seite liest den Stand und legt jede Änderung als eigene
    Datei in "Aenderungen" ab. Das PC-Programm übernimmt sie beim nächsten Abgleich.
    In dieser Datei stehen KEINE Firmendaten.
    ===================================================================== */
-const ORDNER = 'Werkzeugausstattung';
-const STAND = ORDNER + '/Werkzeug-Stand.json';
+const STAND = 'Werkzeug-Stand.json';
 const LS_STAND = 'werkzeug-stand-v1', LS_OFFEN = 'werkzeug-offen-v1', LS_CLOUD = 'werkzeug-onedrive-v1';
-const MS_CLIENT_ID = 'c80d8d38-b936-4cf9-9afa-787054c93cd8';   // dieselbe App-Registrierung wie "Ersatzteile"
+const MS_CLIENT_ID = '3be2b543-6eb7-46a3-be14-bea0113a790d';   // App-Registrierung "Werkzeug" (nur persönliche Konten, SPA)
 const MS_LOGIN = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
 const MS_SCOPE = 'Files.ReadWrite.AppFolder offline_access';
 const GRAPH_APP = 'https://graph.microsoft.com/v1.0/me/drive/special/approot';
@@ -240,7 +238,7 @@ async function abgleichIntern() {
     // 1. eigene Änderungen hochladen (jede als eigene Datei, so gibt es keine Konflikte)
     for (const ch of offen.filter(c => !c.sent)) {
       const daten = Object.assign({}, ch); delete daten.sent;
-      const r = await graph(pfad(ORDNER + '/Aenderungen/' + geraet() + '-' + ch.id + '.json') + '/content', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ format: 'werkzeug-aenderungen', changes: [daten] }) });
+      const r = await graph(pfad('Aenderungen/' + geraet() + '-' + ch.id + '.json') + '/content', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ format: 'werkzeug-aenderungen', changes: [daten] }) });
       if (!r.ok) throw new Error('Hochladen nach OneDrive: ' + r.status);
       ch.sent = true; merken();
     }
@@ -289,7 +287,7 @@ async function aenderungenAlsDatei() {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   }
-  if (confirm('Wurde die Datei in OneDrive › Apps › Ersatzteile › Werkzeugausstattung › Aenderungen gespeichert?')) {
+  if (confirm('Wurde die Datei in OneDrive › Apps › Werkzeug › Aenderungen gespeichert?')) {
     offen.forEach(c => c.sent = true); merken(); alles();
   }
 }
@@ -484,13 +482,13 @@ function zeigeSync(m) {
   const statusPill = s => '<span class="pill ' + (s === 'übernommen' ? 'green' : s === 'teilweise' ? 'orange' : 'red') + '">' + esc(s) + '</span>';
   let h = '<h2>Abgleich</h2><div class="card">';
   if (!cloudMoeglich) h += '<div class="sub">Die OneDrive-Verbindung funktioniert nur über die Internet-Adresse (https). Hier geht nur der Datei-Weg unten.</div>';
-  else if (cloudAngemeldet()) h += '<div class="title">Mit OneDrive verbunden</div><div class="sub">Ordner: OneDrive › Apps › Ersatzteile › Werkzeugausstattung</div>' + (cloudFehler ? '<div class="sub low">' + esc(cloudFehler) + '</div>' : '') + '<div class="actions" style="justify-content:flex-start"><button class="primary" data-act="sync">Jetzt abgleichen</button><button data-act="abmelden">Trennen</button></div>';
-  else h += '<div class="title">OneDrive verbinden</div><div class="sub">Mit deinem privaten Microsoft-Konto anmelden (wie bei den Ersatzteilen). Die Seite sieht nur den Ordner Apps › Ersatzteile.</div>' + (cloudFehler ? '<div class="sub low">' + esc(cloudFehler) + '</div>' : '') + '<div class="actions" style="justify-content:flex-start"><button class="primary" data-act="anmelden">Bei Microsoft anmelden</button></div>';
+  else if (cloudAngemeldet()) h += '<div class="title">Mit OneDrive verbunden</div><div class="sub">Ordner: OneDrive › Apps › Werkzeug</div>' + (cloudFehler ? '<div class="sub low">' + esc(cloudFehler) + '</div>' : '') + '<div class="actions" style="justify-content:flex-start"><button class="primary" data-act="sync">Jetzt abgleichen</button><button data-act="abmelden">Trennen</button></div>';
+  else h += '<div class="title">OneDrive verbinden</div><div class="sub">Mit deinem privaten Microsoft-Konto anmelden. Die Seite sieht nur den Ordner Apps › Werkzeug.</div>' + (cloudFehler ? '<div class="sub low">' + esc(cloudFehler) + '</div>' : '') + '<div class="actions" style="justify-content:flex-start"><button class="primary" data-act="anmelden">Bei Microsoft anmelden</button></div>';
   h += '<div class="sub" style="margin-top:8px">Datenstand vom PC: ' + (stand ? fmtZeit(stand.generated_at) : 'keiner') + '</div></div>';
   h += '<h3>Änderungen auf diesem Gerät (' + offen.length + ')</h3>' + (offen.length ? offen.slice().reverse().map(c => '<div class="card pending"><div class="title">' + esc(c.summary) + '</div><div class="sub">' + fmtZeit(c.created_at) + ' · ' + (c.sent ? 'an OneDrive übergeben, wartet auf PC' : 'noch nicht übertragen') + '</div><div class="actions" style="justify-content:flex-start;margin-top:6px"><button class="danger" data-verwerfen="' + esc(c.id) + '">Verwerfen</button></div></div>').join('') : '<div class="muted">Keine offenen Änderungen.</div>');
   const ergebnisse = (stand?.changes || []).slice(0, 40);
   h += '<h3 style="margin-top:18px">Vom PC verarbeitet</h3>' + (ergebnisse.length ? ergebnisse.map(c => '<div class="card"><div class="title">' + esc(c.summary || c.kind) + '</div><div>' + statusPill(c.status) + '<span class="pill">' + esc(c.device) + '</span><span class="pill">' + fmtZeit(c.received_at) + '</span></div><div class="sub">' + esc(c.message) + '</div></div>').join('') : '<div class="muted">Noch nichts.</div>');
-  h += '<h3 style="margin-top:18px">Ohne Anmeldung (Datei-Weg)</h3><div class="card"><div class="sub">Datenstand öffnen: OneDrive › Apps › Ersatzteile › Werkzeugausstattung › Werkzeug-Stand.json<br>Änderungen sichern: in denselben Ordner unter „Aenderungen“ speichern.</div><div class="actions" style="justify-content:flex-start"><button data-act="dateiOeffnen">Datenstand öffnen</button><button data-act="dateiSichern"' + (offen.some(c => !c.sent) ? '' : ' disabled') + '>Änderungen als Datei sichern</button></div></div>';
+  h += '<h3 style="margin-top:18px">Ohne Anmeldung (Datei-Weg)</h3><div class="card"><div class="sub">Datenstand öffnen: OneDrive › Apps › Werkzeug › Werkzeug-Stand.json<br>Änderungen sichern: in denselben Ordner unter „Aenderungen“ speichern.</div><div class="actions" style="justify-content:flex-start"><button data-act="dateiOeffnen">Datenstand öffnen</button><button data-act="dateiSichern"' + (offen.some(c => !c.sent) ? '' : ' disabled') + '>Änderungen als Datei sichern</button></div></div>';
   m.innerHTML = h;
 }
 
