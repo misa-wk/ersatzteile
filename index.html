@@ -318,14 +318,14 @@ async function ausOrdnerLaden() {
   }
   const kopien = [];
   for await (const [name, h] of ordner.entries()) {
-    if (h.kind === 'file' && name !== DATENDATEI && /^Ersatzteile-Daten.*\.json$/i.test(name)) kopien.push(h);
+    if (h.kind === 'file' && name !== DATENDATEI && /^Ersatzteile-Daten.*\.(json|txt)$/i.test(name)) kopien.push(h);
   }
   for (const h of kopien) {
     try {
       const text = await (await h.getFile()).text();
       stand = zusammenfuehren(stand, normalisieren(JSON.parse(text))).daten;
       const sd = await ordner.getDirectoryHandle(ORDNER_SICHERUNG, { create:true });
-      const ziel = await sd.getFileHandle(h.name.replace(/\.json$/i, '') + '_uebernommen_' + Date.now() + '.json', { create:true });
+      const ziel = await sd.getFileHandle(h.name.replace(/\.(json|txt)$/i, '') + '_uebernommen_' + Date.now() + '.json', { create:true });
       const w = await ziel.createWritable(); await w.write(text); await w.close();
       await ordner.removeEntry(h.name);
       geaendertVonAussen = true; lokalNeuer = true;
@@ -387,19 +387,28 @@ $('#dateiJson').addEventListener('change', async e => {
     toast(r.lokalNeuer ? 'Daten geladen und mit den Änderungen auf diesem Gerät zusammengeführt. Bitte sichern.' : 'Aktuelle Daten geladen: ' + daten.artikel.length + ' Artikel.', 4000);
   } catch (err) { alert('Datei konnte nicht gelesen werden: ' + err.message); }
 });
+// Rückgabe: 'geteilt', 'download' oder false (abgebrochen)
 async function dateiAusgeben(blob, name, titel) {
   const datei = new File([blob], name, { type: blob.type });
   if (navigator.canShare && navigator.canShare({ files:[datei] }) && /iPhone|iPad|Macintosh|Android/.test(navigator.userAgent) && 'ontouchend' in document) {
-    try { await navigator.share({ files:[datei], title: titel || name }); return true; } catch (e) { if (e.name === 'AbortError') return false; }
+    try { await navigator.share({ files:[datei], title: titel || name }); return 'geteilt'; } catch (e) { if (e.name === 'AbortError') return false; }
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); return true;
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); return 'download';
 }
 async function jsonSichern() {
   if (ordnerBereit) { await inOrdnerSpeichern(); toast('In OneDrive gespeichert.'); return; }
-  const blob = new Blob([JSON.stringify(daten, null, 1)], { type:'application/json' });
-  const ok = await dateiAusgeben(blob, DATENDATEI, 'Ersatzteile-Daten');
-  if (ok) { ungesichert = false; abgeglichen = jetztIso(); lokalSichern(); zeigeStatus(); zeigeHinweise(); }
+  const text = JSON.stringify(daten, null, 1);
+  // Chrome auf Android darf .json-Dateien nicht teilen, .txt aber schon; der PC übernimmt "Ersatzteile-Daten*.txt" automatisch
+  const android = /Android/i.test(navigator.userAgent);
+  const blob = android ? new Blob([text], { type:'text/plain' }) : new Blob([text], { type:'application/json' });
+  const ergebnis = await dateiAusgeben(blob, android ? 'Ersatzteile-Daten.txt' : DATENDATEI, 'Ersatzteile-Daten');
+  if (!ergebnis) return;
+  if (ergebnis === 'download' && istHandy) {
+    alert('Die Datei wurde nur in „Downloads“ gespeichert, nicht in OneDrive.\n\nBitte in der OneDrive-App im Ordner Firma › Ersatzteile Vito auf „+“ › Hochladen tippen und die Datei aus „Downloads“ wählen.');
+    return;
+  }
+  ungesichert = false; abgeglichen = jetztIso(); lokalSichern(); zeigeStatus(); zeigeHinweise();
 }
 
 /* ---------- Status & Hinweise ---------- */
@@ -417,7 +426,7 @@ function zeigeHinweise() {
   }
   if (!kannOrdner) {
     if (!daten.artikel.length) html += `<div class="hinweis"><span class="text">Noch keine Daten auf diesem Gerät. Bitte <b>${DATENDATEI}</b> aus OneDrive (Ordner Firma › Ersatzteile Vito) öffnen.</span><button class="btn primaer" onclick="jsonOeffnen()">Daten-Datei öffnen</button></div>`;
-    else if (ungesichert) html += `<div class="hinweis"><span class="text">Änderungen sind noch nicht in OneDrive gesichert. Beim Sichern „In Dateien sichern“ › OneDrive › Firma › Ersatzteile Vito wählen und <b>Ersetzen</b>.</span><button class="btn primaer" onclick="jsonSichern()">Jetzt sichern</button></div>`;
+    else if (ungesichert) html += `<div class="hinweis"><span class="text">Änderungen sind noch nicht in OneDrive gesichert. ${/Android/i.test(navigator.userAgent) ? 'Beim Sichern im Teilen-Menü <b>OneDrive</b> wählen › Ordner Firma › Ersatzteile Vito › <b>Hochladen</b>.' : 'Beim Sichern „In Dateien sichern“ › OneDrive › Firma › Ersatzteile Vito wählen und <b>Ersetzen</b>.'}</span><button class="btn primaer" onclick="jsonSichern()">Jetzt sichern</button></div>`;
     else if (!abgeglichen || Date.now() - new Date(abgeglichen).getTime() > 4 * 3600 * 1000) html += `<div class="hinweis"><span class="text">Vor dem Eintragen den aktuellen Stand aus OneDrive holen (am PC könnte sich etwas geändert haben).</span><button class="btn primaer" onclick="jsonOeffnen()">Aktuelle Daten öffnen</button></div>`;
   }
   const doppelt = doppelteNummern();
