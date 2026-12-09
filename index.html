@@ -104,6 +104,9 @@ table.invtab tr.aus td { opacity:.45; }
 .toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#333; color:#fff; padding:10px 16px; border-radius:8px; z-index:300; font-size:14px; box-shadow:0 4px 16px rgba(0,0,0,.3); max-width:90vw; }
 #druck { display:none; }
 .nurMobil { display:none; }
+.lagerort { background:rgba(255,255,255,.16); color:#fff; border:1px solid rgba(255,255,255,.45); border-radius:999px; padding:3px 11px; font:inherit; font-size:14px; cursor:pointer; white-space:nowrap; }
+.lagerort b { font-weight:700; letter-spacing:.3px; }
+.lagerort:hover { background:rgba(255,255,255,.28); }
 table.liste td.aktionen { white-space:nowrap; text-align:right; }
 table.liste td.aktionen .btn { margin-left:6px; }
 @media (max-width:700px) {
@@ -139,6 +142,7 @@ table.liste td.aktionen .btn { margin-left:6px; }
     <svg width="22" height="22" viewBox="0 0 24 24"><path fill="#5e5e5e" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.7h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
   </span>
   <h1>Ersatzteile</h1>
+  <button class="lagerort" id="lagerort" title="Lagerortnummer – antippen zum Kopieren" hidden></button>
   <span class="spacer"></span>
   <span class="status" id="status"></span>
   <button class="btn" id="btnMenue" title="Daten und Einstellungen">☰ Daten</button>
@@ -606,7 +610,18 @@ function zeigeHinweise() {
   h.innerHTML = html;
 }
 function doppelteNummern() { const z = {}; daten.artikel.forEach(a => { if (a.artnr) z[a.artnr] = (z[a.artnr] || 0) + 1; }); return Object.keys(z).filter(k => z[k] > 1); }
-function alles() { zeigeStatus(); zeigeHinweise(); zeichneListe(); const k = $('#kopf'); document.documentElement.style.setProperty('--kopf', k.offsetHeight + 'px'); }
+// Lagerortnummer: gehört zur Datendatei (einstellungen.lagerort). Hauptdatei des Servicewagens einmalig vorbelegt.
+// (Bei einer späteren Lager-Umschaltung die Vorbelegung auf die Hauptdatei beschränken.)
+function zeigeLagerort() {
+  if (daten && daten.einstellungen && daten.einstellungen.lagerort === undefined && daten.artikel.length) daten.einstellungen.lagerort = '2158';
+  const nr = daten && daten.einstellungen ? (daten.einstellungen.lagerort || '') : '';
+  const b = $('#lagerort'); b.hidden = !nr; b.innerHTML = nr ? 'Lagerort <b>' + esc(nr) + '</b>' : '';
+}
+$('#lagerort').onclick = async () => {
+  const nr = (daten.einstellungen || {}).lagerort; if (!nr) return;
+  try { await navigator.clipboard.writeText(nr); toast('Lagerortnummer ' + nr + ' kopiert.'); } catch { toast('Lagerortnummer: ' + nr); }
+};
+function alles() { zeigeStatus(); zeigeLagerort(); zeigeHinweise(); zeichneListe(); const k = $('#kopf'); document.documentElement.style.setProperty('--kopf', k.offsetHeight + 'px'); }
 window.addEventListener('resize', () => document.documentElement.style.setProperty('--kopf', $('#kopf').offsetHeight + 'px'));
 
 /* ---------- Hauptliste ---------- */
@@ -771,6 +786,7 @@ $('#btnMenue').onclick = () => {
       <button class="btn" id="mSichern">Daten sichern${ordnerBereit ? ' (jetzt speichern)' : ' / teilen …'}</button>
       <button class="btn" id="mCsv">Liste als Excel-Datei (CSV) ausgeben</button>
       <button class="btn" id="mSig">Gespeicherte Unterschrift löschen</button>
+      <button class="btn" id="mLagerort">Lagerortnummer ändern${daten.einstellungen.lagerort ? ' (' + esc(daten.einstellungen.lagerort) + ')' : ''} …</button>
     </div>
     <p class="klein" style="margin-top:12px">${daten.artikel.length} Artikel · ${daten.inventuren.length} Inventuren · Stand ${daten.geaendert ? new Date(daten.geaendert).toLocaleString('de-DE') : '–'}</p>
   </div><div class="fuss"><button class="btn" id="mZu">Schließen</button></div>`, true);
@@ -782,6 +798,12 @@ $('#btnMenue').onclick = () => {
   el.querySelector('#mSichern').onclick = () => { d.zu(); jsonSichern(); };
   el.querySelector('#mCsv').onclick = () => { d.zu(); csvAusgeben(); };
   el.querySelector('#mSig').onclick = () => { delete daten.einstellungen.unterschrift; geaendert(); toast('Unterschrift gelöscht.'); };
+  el.querySelector('#mLagerort').onclick = () => {
+    const v = prompt('Lagerortnummer für diese Daten (leer lassen = nicht anzeigen):', daten.einstellungen.lagerort || '');
+    if (v === null) return;
+    daten.einstellungen.lagerort = v.trim(); d.zu(); geaendert(); alles();
+    toast(v.trim() ? 'Lagerortnummer ' + v.trim() + ' gespeichert.' : 'Lagerortnummer entfernt.');
+  };
 };
 function csvAusgeben() {
   const k = v => { v = String(v ?? ''); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
