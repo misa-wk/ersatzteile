@@ -97,6 +97,8 @@ table.invtab tr.abw td { background:#fde8ea; }
 .toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#333; color:#fff; padding:10px 16px; border-radius:8px; z-index:300; font-size:14px; box-shadow:0 4px 16px rgba(0,0,0,.3); max-width:90vw; }
 #druck { display:none; }
 .nurMobil { display:none; }
+table.liste td.aktionen { white-space:nowrap; text-align:right; }
+table.liste td.aktionen .btn { margin-left:6px; }
 @media (max-width:700px) {
   body { font-size:14px; }
   header { padding:8px 10px; padding-top:max(8px, env(safe-area-inset-top)); gap:8px; }
@@ -106,7 +108,7 @@ table.invtab tr.abw td { background:#fde8ea; }
   .leiste { position:static; padding:8px 10px; gap:6px; }
   .leiste .btn { padding:7px 9px; font-size:13px; }
   .hinweis { margin:8px 10px; font-size:13px; }
-  table.liste { min-width:860px; }
+  table.liste { min-width:1100px; }
   table.liste > tbody > tr > td { padding:7px 6px; font-size:13px; }
   table.liste th { padding:7px 6px; font-size:12px; }
   .nurMobil { display:block; font-size:12px; color:#555; margin-top:2px; }
@@ -156,6 +158,7 @@ table.invtab tr.abw td { background:#fde8ea; }
         <th data-sort="bemerkung">Bemerkungen</th>
         <th data-sort="kran">Kran</th>
         <th data-sort="werknr">Werknummer</th>
+        <th class="aktionen"></th>
       </tr></thead>
       <tbody id="listeBody"></tbody>
     </table>
@@ -451,26 +454,24 @@ function zeichneListe() {
     const zl = n => n === 0 ? `<span class="null">0</span>` : (n < 0 ? `<span class="negativ">${zahlDe(n)}</span>` : zahlDe(n));
     html.push(`<tr class="zeile${offen ? ' offen' : ''}" data-id="${a.id}">
       <td class="artnr"><span class="pfeil">▶</span>${esc(w.artnr)}${doppelt.has(a.artnr) ? '<span class="marke warn">doppelt</span>' : ''}</td>
-      <td>${esc(w.bez)}<span class="nurMobil">Lager <b>${zahlDe(w.lager)}</b> · Schwarz <b>${zahlDe(w.schwarz)}</b>${a.einheit && a.einheit !== 'ST' ? ' ' + esc(a.einheit) : ''}</span></td>
+      <td>${esc(w.bez)}</td>
       <td class="zahl">${zl(w.lager)}${a.einheit && a.einheit !== 'ST' ? ' <span class="klein">' + esc(a.einheit) + '</span>' : ''}</td>
       <td class="zahl">${zl(w.schwarz)}</td>
-      <td>${esc(datumDe(w.datum))}</td><td>${esc(w.auftrag)}</td><td>${esc(w.bemerkung)}</td><td>${esc(w.kran)}</td><td>${esc(w.werknr)}</td></tr>`);
+      <td>${esc(datumDe(w.datum))}</td><td>${esc(w.auftrag)}</td><td>${esc(w.bemerkung)}</td><td>${esc(w.kran)}</td><td>${esc(w.werknr)}</td>
+      <td class="aktionen"><button class="btn klein" data-aktion="buchung" data-id="${a.id}">＋ Entnahme / Zugang</button><button class="btn klein primaer" data-aktion="bearbeiten" data-id="${a.id}">✎ Bearbeiten</button></td></tr>`);
     if (offen) html.push(detailHtml(a));
   }
-  $('#listeBody').innerHTML = html.join('') || `<tr><td colspan="9" class="klein" style="padding:20px">Keine Artikel gefunden.</td></tr>`;
+  $('#listeBody').innerHTML = html.join('') || `<tr><td colspan="10" class="klein" style="padding:20px">Keine Artikel gefunden.</td></tr>`;
   const ges = daten.artikel.length;
   $('#zaehler').textContent = `${zeilen.length} von ${ges} Artikeln angezeigt`;
 }
 function detailHtml(a) {
   const bu = (a.buchungen || []).map((b, i) => ({ b, i })).sort((x, y) => (x.b.datum || '').localeCompare(y.b.datum || '') || x.i - y.i);
   const zeilen = bu.map(({ b }) => `<tr><td>${esc(datumDe(b.datum))}</td><td class="zahl">${b.lager ? zahlDe(b.lager) : ''}</td><td class="zahl">${b.schwarz ? zahlDe(b.schwarz) : ''}</td><td>${esc(b.auftrag)}</td><td>${esc(b.bemerkung)}</td><td>${esc(b.kran)}</td><td>${esc(b.werknr)}</td><td>${esc(b.serie)}</td><td>${esc(b.kunde)}</td></tr>`).join('');
-  return `<tr class="detail" data-detail="${a.id}"><td colspan="9">
+  return `<tr class="detail" data-detail="${a.id}"><td colspan="10">
     <div class="detailkopf">
       <span><b>Einheit:</b> ${esc(a.einheit || 'ST')}</span>
       ${a.zusatz && a.zusatz.length ? `<span><b>Zusatz:</b> ${esc(a.zusatz.join(' · '))}</span>` : ''}
-      <span style="flex:1"></span>
-      <button class="btn klein" data-aktion="buchung" data-id="${a.id}">＋ Entnahme / Zugang</button>
-      <button class="btn klein primaer" data-aktion="bearbeiten" data-id="${a.id}">✎ Bearbeiten</button>
     </div>
     <div class="tabwrap"><table class="buch"><thead><tr><th>Datum</th><th class="zahl">Lager</th><th class="zahl">Schwarz</th><th>Auftrag</th><th>Bemerkung</th><th>Kran</th><th>Werknummer</th><th>Seriennummer</th><th>Kunde</th></tr></thead>
     <tbody>${zeilen || '<tr><td colspan="9" class="klein">Keine Einträge.</td></tr>'}</tbody>
@@ -483,7 +484,7 @@ $('#listeBody').addEventListener('click', e => {
   const tr = e.target.closest('tr.zeile'); if (!tr) return;
   const id = tr.dataset.id; offeneZeilen.has(id) ? offeneZeilen.delete(id) : offeneZeilen.add(id); zeichneListe();
 });
-$('#liste thead').addEventListener('click', e => { const th = e.target.closest('th'); if (!th) return; const f = th.dataset.sort; sortierung = { feld:f, auf: sortierung.feld === f ? !sortierung.auf : true }; zeichneListe(); });
+$('#liste thead').addEventListener('click', e => { const th = e.target.closest('th[data-sort]'); if (!th) return; const f = th.dataset.sort; sortierung = { feld:f, auf: sortierung.feld === f ? !sortierung.auf : true }; zeichneListe(); });
 $('#suche').addEventListener('input', zeichneListe);
 $('#nurBestand').addEventListener('change', zeichneListe);
 
