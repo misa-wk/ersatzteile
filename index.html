@@ -271,6 +271,7 @@ function geaendert() {
   lokalSichern();
   zeigeStatus(); zeigeHinweise();
   if (ordnerBereit) { clearTimeout(speicherTimer); speicherTimer = setTimeout(inOrdnerSpeichern, 400); }
+  else if (cloudMoeglich && cloudAngemeldet()) { clearTimeout(cloudTimer); cloudTimer = setTimeout(cloudAbgleich, 1500); }
 }
 async function inOrdnerSpeichern() {
   if (!ordnerBereit) return;
@@ -363,11 +364,15 @@ async function start() {
       try { if ((await h.queryPermission({ mode:'readwrite' })) === 'granted') { ordnerBereit = true; await ausOrdnerLaden(); } } catch (e) { console.warn(e); }
     }
   }
-  // 3. Über Webadresse geöffnet: Datei neben dem Programm abrufen (falls vorhanden)
-  if (!daten && location.protocol.startsWith('http')) {
-    try { const r = await fetch(DATENDATEI, { cache:'no-store' }); if (r.ok) { daten = normalisieren(await r.json()); lokalSichern(); } } catch {}
-  }
   if (!daten) daten = leereDaten();
+  // 3. Handy/iPad: direkte OneDrive-Verbindung
+  if (cloudMoeglich) {
+    try { cloud = JSON.parse(localStorage.getItem(LS_CLOUD) || 'null'); } catch {}
+    await cloudRuecksprung();
+    alles();
+    if (cloudAngemeldet()) await cloudAbgleich();
+    return;
+  }
   alles();
 }
 window.addEventListener('focus', async () => {
@@ -375,6 +380,136 @@ window.addEventListener('focus', async () => {
   if (!ordnerBereit) return;
   try { if (await ausOrdnerLaden()) { alles(); toast('Änderungen aus OneDrive übernommen.'); } } catch (e) { console.warn(e); }
 });
+
+/* ---------- Direkte OneDrive-Verbindung (Handy/iPad) ----------
+   Anmeldung mit dem Microsoft-Konto (OAuth 2.0 mit PKCE, ohne Geheimnis).
+   Berechtigung NUR "Files.ReadWrite.AppFolder": das Programm sieht ausschließlich
+   den Ordner OneDrive › Apps › Ersatzteile, nichts anderes im OneDrive. */
+const MS_CLIENT_ID = 'c80d8d38-b936-4cf9-9afa-787054c93cd8';   // App-Registrierung "Ersatzteile" (nur persönliche Konten, SPA)
+const MS_LOGIN = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
+const MS_SCOPE = 'Files.ReadWrite.AppFolder offline_access';
+const GRAPH_APP = 'https://graph.microsoft.com/v1.0/me/drive/special/approot';
+const LS_CLOUD = 'ersatzteile-onedrive-v1';
+const cloudMoeglich = !!MS_CLIENT_ID && !kannOrdner && location.protocol === 'https:';
+let cloud = null;            // { access, ablauf, refresh, etag }
+let cloudLaeuft = null;      // laufender Abgleich (Promise)
+let cloudFehler = '';
+let cloudTimer = null;
+const cloudAngemeldet = () => !!(cloud && (cloud.refresh || cloud.access));
+const cloudRueck = () => location.origin + location.pathname.replace(/index\.html$/i, '');
+function cloudMerken() { try { cloud ? localStorage.setItem(LS_CLOUD, JSON.stringify(cloud)) : localStorage.removeItem(LS_CLOUD); } catch {} }
+const b64url = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function cloudAnmelden(still) {
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+  const st = b64url(crypto.getRandomValues(new Uint8Array(16)));
+  sessionStorage.setItem('ms-pkce', JSON.stringify({ verifier, st, still: !!still }));
+  const p = new URLSearchParams({ client_id: MS_CLIENT_ID, response_type: 'code', redirect_uri: cloudRueck(), scope: MS_SCOPE, code_challenge: challenge, code_challenge_method: 'S256', state: st, response_mode: 'query' });
+  if (still) p.set('prompt', 'none');
+  location.href = MS_LOGIN + '/authorize?' + p;
+}
+async function cloudTokenHolen(form) {
+  const r = await fetch(MS_LOGIN + '/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(Object.assign({ client_id: MS_CLIENT_ID, scope: MS_SCOPE }, form)) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error(j.error_description || j.error || ('Anmeldung fehlgeschlagen (' + r.status + ')'));
+  cloud = Object.assign(cloud || {}, { access: j.access_token, ablauf: Date.now() + (j.expires_in || 3600) * 1000, refresh: j.refresh_token || (cloud && cloud.refresh) });
+  cloudMerken();
+}
+// Rücksprung von der Microsoft-Anmeldung auswerten (beim Programmstart)
+async function cloudRuecksprung() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('code') && !q.has('error')) return;
+  history.replaceState(null, '', cloudRueck());
+  const p = JSON.parse(sessionStorage.getItem('ms-pkce') || 'null'); sessionStorage.removeItem('ms-pkce');
+  if (!p || q.get('state') !== p.st) return;
+  if (q.has('error')) {
+    if (p.still) { cloud = null; cloudMerken(); cloudFehler = 'Bitte erneut bei Microsoft anmelden.'; }
+    else cloudFehler = q.get('error_description') || q.get('error');
+    return;
+  }
+  try { await cloudTokenHolen({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: cloudRueck(), code_verifier: p.verifier }); cloudFehler = ''; }
+  catch (e) { cloudFehler = e.message; }
+}
+async function cloudToken() {
+  if (cloud && cloud.access && cloud.ablauf - 60000 > Date.now()) return cloud.access;
+  if (cloud && cloud.refresh) {
+    try { await cloudTokenHolen({ grant_type: 'refresh_token', refresh_token: cloud.refresh }); return cloud.access; }
+    catch (e) { if (!navigator.onLine) throw new Error('offline'); cloud.refresh = null; cloudMerken(); }
+  }
+  // Anmeldung abgelaufen: still erneuern (Microsoft kennt das Gerät noch, keine Eingabe nötig)
+  const zuletzt = +sessionStorage.getItem('ms-still') || 0;
+  if (Date.now() - zuletzt > 60000) { sessionStorage.setItem('ms-still', Date.now()); lokalSichern(); await cloudAnmelden(true); }
+  throw new Error('Anmeldung nötig');
+}
+async function graph(pfad, opt = {}) {
+  const t = await cloudToken();
+  return fetch(GRAPH_APP + pfad, Object.assign({}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + t }, opt.headers || {}) }));
+}
+const datenPfad = name => ':/' + name.split('/').map(encodeURIComponent).join('/') + ':';
+async function cloudDateiLesen(name) {
+  const r = await graph(datenPfad(name));
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('OneDrive: ' + r.status);
+  const m = await r.json();
+  const d = await fetch(m['@microsoft.graph.downloadUrl'], { cache: 'no-store' });
+  if (!d.ok) throw new Error('OneDrive Download: ' + d.status);
+  return { etag: m.eTag, text: await d.text() };
+}
+async function cloudDateiSchreiben(name, inhalt, etag) {
+  const h = { 'Content-Type': 'application/octet-stream' }; if (etag) h['If-Match'] = etag;
+  return graph(datenPfad(name) + '/content', { method: 'PUT', headers: h, body: inhalt });
+}
+// Abgleich: OneDrive-Stand holen und zusammenführen, eigene Änderungen hochladen
+function cloudAbgleich() { if (!cloudLaeuft) cloudLaeuft = cloudAbgleichIntern().finally(() => { cloudLaeuft = null; }); return cloudLaeuft; }
+async function cloudAbgleichIntern() {
+  if (!cloudMoeglich || !cloudAngemeldet()) return false;
+  let vonAussen = false;
+  try {
+    for (let versuch = 0; versuch < 3; versuch++) {
+      const meta = await graph(datenPfad(DATENDATEI) + '?select=eTag');
+      let etag = null;
+      if (meta.ok) etag = (await meta.json()).eTag; else if (meta.status !== 404) throw new Error('OneDrive: ' + meta.status);
+      if (etag && etag !== cloud.etag) {
+        const f = await cloudDateiLesen(DATENDATEI);
+        const r = zusammenfuehren(daten && daten.artikel.length ? daten : null, normalisieren(JSON.parse(f.text)));
+        daten = r.daten; ungesichert = ungesichert || r.lokalNeuer; etag = f.etag; vonAussen = true;
+        cloud.etag = etag; cloudMerken();
+        await cloudTagesSicherung(f.text);
+      }
+      if (!etag && !daten.artikel.length) break;   // weder hier noch in OneDrive Daten
+      if (ungesichert || !etag) {
+        if (etag) await cloudTagesSicherung();
+        const w = await cloudDateiSchreiben(DATENDATEI, JSON.stringify(daten, null, 1), etag);
+        if (w.status === 412) continue;           // inzwischen anderswo geändert → neu zusammenführen
+        if (!w.ok) throw new Error('Speichern in OneDrive: ' + w.status);
+        cloud.etag = (await w.json()).eTag; cloudMerken();
+        ungesichert = false;
+      }
+      break;
+    }
+    abgeglichen = jetztIso(); cloudFehler = '';
+  } catch (e) {
+    console.warn(e);
+    cloudFehler = e.message === 'offline' || !navigator.onLine ? 'Keine Verbindung – wird später gespeichert.' : (e.message === 'Anmeldung nötig' ? 'Bitte erneut bei Microsoft anmelden.' : e.message);
+  }
+  lokalSichern(); if (vonAussen) alles(); else { zeigeStatus(); zeigeHinweise(); }
+  return vonAussen;
+}
+// Einmal am Tag den OneDrive-Stand in Sicherungen ablegen
+async function cloudTagesSicherung(text) {
+  try {
+    if (localStorage.getItem('ersatzteile-cloud-sicherung') === heute()) return;
+    if (text === undefined) { const f = await cloudDateiLesen(DATENDATEI); if (!f) return; text = f.text; }
+    const r = await cloudDateiSchreiben(ORDNER_SICHERUNG + '/Ersatzteile-Daten_' + heute() + '_Handy.json', text);
+    if (r.ok) localStorage.setItem('ersatzteile-cloud-sicherung', heute());
+  } catch (e) { console.warn('Sicherung', e); }
+}
+function cloudTrennen() {
+  if (!confirm('OneDrive-Verbindung auf diesem Gerät trennen?\n\nDie Daten in OneDrive bleiben erhalten.')) return;
+  cloud = null; cloudMerken(); alles(); toast('Verbindung getrennt.');
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cloudMoeglich && cloudAngemeldet()) cloudAbgleich().then(v => { if (v) toast('Aktueller Stand aus OneDrive geladen.'); }); });
+window.addEventListener('online', () => { if (cloudMoeglich && cloudAngemeldet() && ungesichert) cloudAbgleich(); });
 
 /* Daten-Datei öffnen / sichern (Handy, iPad, oder ohne Ordnerzugriff) */
 function jsonOeffnen() { $('#dateiJson').value = ''; $('#dateiJson').click(); }
@@ -398,7 +533,8 @@ async function dateiAusgeben(blob, name, titel) {
 }
 async function jsonSichern() {
   if (ordnerBereit) { await inOrdnerSpeichern(); toast('In OneDrive gespeichert.'); return; }
-  const text = JSON.stringify(daten, null, 1);
+  if (cloudMoeglich && cloudAngemeldet()) { await cloudAbgleich(); toast(ungesichert ? 'Noch nicht gespeichert: ' + cloudFehler : 'In OneDrive gespeichert.', 4000); return; }
+  const text =JSON.stringify(daten, null, 1);
   // Chrome auf Android darf .json-Dateien nicht teilen, .txt aber schon; der PC übernimmt "Ersatzteile-Daten*.txt" automatisch
   const android = /Android/i.test(navigator.userAgent);
   const blob = android ? new Blob([text], { type:'text/plain' }) : new Blob([text], { type:'application/json' });
@@ -416,6 +552,7 @@ function zeigeStatus() {
   const s = $('#status');
   const stand = daten && daten.geaendert ? new Date(daten.geaendert).toLocaleString('de-DE', { dateStyle:'short', timeStyle:'short' }) : '–';
   if (ordnerBereit) s.textContent = (ungesichert ? 'speichert …' : '✓ in OneDrive gespeichert') + ' · Stand ' + stand;
+  else if (cloudMoeglich && cloudAngemeldet()) s.textContent = (ungesichert ? (cloudFehler ? '● noch nicht gespeichert' : 'speichert …') : '✓ in OneDrive gespeichert') + ' · Stand ' + stand;
   else s.textContent = (ungesichert ? '● nicht gesichert' : '✓ gesichert') + ' · Stand ' + stand + (abgeglichen ? ' · OneDrive abgeglichen ' + new Date(abgeglichen).toLocaleString('de-DE', { dateStyle:'short', timeStyle:'short' }) : '');
 }
 function zeigeHinweise() {
@@ -424,7 +561,11 @@ function zeigeHinweise() {
     if (ordner) html += `<div class="hinweis"><span class="text">Zugriff auf den OneDrive-Ordner bestätigen, damit Änderungen direkt in <b>${DATENDATEI}</b> gespeichert werden.</span><button class="btn primaer" onclick="zugriffErneuern()">Zugriff erlauben</button></div>`;
     else html += `<div class="hinweis"><span class="text">Einmalig den OneDrive-Ordner <b>Firma › Ersatzteile Vito</b> verbinden. Danach werden alle Änderungen automatisch dort gespeichert.</span><button class="btn primaer" onclick="ordnerVerbinden()">Ordner verbinden</button></div>`;
   }
-  if (!kannOrdner) {
+  if (cloudMoeglich && cloudAngemeldet()) {
+    if (cloudFehler) html += `<div class="hinweis"><span class="text">${esc(cloudFehler)}</span><button class="btn primaer" onclick="${/anmelden/.test(cloudFehler) ? 'cloudAnmelden()' : 'cloudAbgleich()'}">${/anmelden/.test(cloudFehler) ? 'Anmelden' : 'Erneut versuchen'}</button></div>`;
+  } else if (cloudMoeglich) {
+    html += `<div class="hinweis"><span class="text">Einmalig mit dem Microsoft-Konto anmelden. Danach lädt und speichert das Programm automatisch in OneDrive.${cloudFehler ? '<br><b>' + esc(cloudFehler) + '</b>' : ''}</span><button class="btn primaer" onclick="cloudAnmelden()">Mit OneDrive verbinden</button></div>`;
+  } else if (!kannOrdner) {
     if (!daten.artikel.length) html += `<div class="hinweis"><span class="text">Noch keine Daten auf diesem Gerät. Bitte <b>${DATENDATEI}</b> aus OneDrive (Ordner Firma › Ersatzteile Vito) öffnen.</span><button class="btn primaer" onclick="jsonOeffnen()">Daten-Datei öffnen</button></div>`;
     else if (ungesichert) html += `<div class="hinweis"><span class="text">Änderungen sind noch nicht in OneDrive gesichert. ${/Android/i.test(navigator.userAgent) ? 'Beim Sichern im Teilen-Menü <b>OneDrive</b> wählen › Ordner Firma › Ersatzteile Vito › <b>Hochladen</b>.' : 'Beim Sichern „In Dateien sichern“ › OneDrive › Firma › Ersatzteile Vito wählen und <b>Ersetzen</b>.'}</span><button class="btn primaer" onclick="jsonSichern()">Jetzt sichern</button></div>`;
     else if (!abgeglichen || Date.now() - new Date(abgeglichen).getTime() > 4 * 3600 * 1000) html += `<div class="hinweis"><span class="text">Vor dem Eintragen den aktuellen Stand aus OneDrive holen (am PC könnte sich etwas geändert haben).</span><button class="btn primaer" onclick="jsonOeffnen()">Aktuelle Daten öffnen</button></div>`;
@@ -594,6 +735,7 @@ $('#btnMenue').onclick = () => {
     <p class="klein">Programm und Daten liegen in OneDrive (Firma › Ersatzteile Vito). ${ordnerBereit ? 'Dieses Gerät speichert direkt in die Datei.' : (kannOrdner ? 'Ordner noch nicht verbunden.' : 'Auf diesem Gerät wird über „Daten-Datei öffnen / sichern“ mit OneDrive abgeglichen.')}</p>
     <div style="display:grid;gap:8px">
       ${kannOrdner ? '<button class="btn" id="mOrdner">OneDrive-Ordner verbinden …</button>' : ''}
+      ${cloudMoeglich ? (cloudAngemeldet() ? '<button class="btn" id="mCloud">OneDrive-Verbindung trennen</button>' : '<button class="btn primaer" id="mCloud">Mit OneDrive verbinden …</button>') : ''}
       <button class="btn" id="mOeffnen">Daten-Datei öffnen …</button>
       <button class="btn" id="mSichern">Daten sichern${ordnerBereit ? ' (jetzt speichern)' : ' / teilen …'}</button>
       <button class="btn" id="mCsv">Liste als Excel-Datei (CSV) ausgeben</button>
@@ -604,6 +746,7 @@ $('#btnMenue').onclick = () => {
   const el = d.el;
   el.querySelector('#mZu').onclick = d.zu;
   if (kannOrdner) el.querySelector('#mOrdner').onclick = () => { d.zu(); ordnerVerbinden(); };
+  if (cloudMoeglich) el.querySelector('#mCloud').onclick = () => { d.zu(); cloudAngemeldet() ? cloudTrennen() : cloudAnmelden(); };
   el.querySelector('#mOeffnen').onclick = () => { d.zu(); jsonOeffnen(); };
   el.querySelector('#mSichern').onclick = () => { d.zu(); jsonSichern(); };
   el.querySelector('#mCsv').onclick = () => { d.zu(); csvAusgeben(); };
@@ -1111,6 +1254,11 @@ async function inventurPdfSpeichern() {
       const fh = await od.getFileHandle(name, { create:true }); const w = await fh.createWritable(); await w.write(blob); await w.close();
       toast('Gespeichert in OneDrive › Ersatzteile Vito › Inventuren › ' + name, 4500);
       window.open(URL.createObjectURL(blob), '_blank');
+    } else if (cloudMoeglich && cloudAngemeldet()) {
+      const r = await cloudDateiSchreiben(ORDNER_INVENTUR + '/' + name, blob);
+      if (!r.ok) throw new Error('OneDrive: ' + r.status);
+      toast('Gespeichert in OneDrive › Apps › Ersatzteile › Inventuren › ' + name, 4500);
+      await dateiAusgeben(blob, name, 'Inventurliste');
     } else {
       await dateiAusgeben(blob, name, 'Inventurliste');
     }
