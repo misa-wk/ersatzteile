@@ -8,8 +8,6 @@
 <title>Ersatzteile</title>
 <link rel="icon" type="image/png" href="Ersatzteile.png">
 <link rel="apple-touch-icon" href="Ersatzteile.png">
-<link rel="manifest" href="manifest.webmanifest">
-<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 <style>
 :root { --rot:#e2001a; --rot2:#b80015; --grau:#5e5e5e; --hell:#f3f3f3; --linie:#d6d6d6; --text:#222; --gruen:#1b7a35; --orange:#c76a00; }
 * { box-sizing:border-box; }
@@ -685,8 +683,16 @@ $('#listeBody').addEventListener('click', e => {
   const btn = e.target.closest('[data-aktion]');
   if (btn) { e.stopPropagation(); if (btn.dataset.aktion === 'umlpdf') { umlPdfOeffnen(btn.dataset.beleg); return; } const a = daten.artikel.find(x => x.id === btn.dataset.id); if (btn.dataset.aktion === 'bearbeiten') bearbeiten(a); else bearbeiten(a, true); return; }
   const tr = e.target.closest('tr.zeile'); if (!tr) return;
-  const id = tr.dataset.id; const warOffen = offeneZeilen.has(id); offeneZeilen.clear(); if (!warOffen) offeneZeilen.add(id); zeichneListe();
+  // Text markieren (ziehen, Doppel-/Dreifachklick) soll nicht auf-/zuklappen: kurz warten und nur bei einfachem Klick ohne Markierung umschalten
+  clearTimeout(klappTimer);
+  if (e.detail > 1 || String(getSelection()).trim()) return;
+  const id = tr.dataset.id;
+  klappTimer = setTimeout(() => {
+    if (String(getSelection()).trim()) return;
+    const warOffen = offeneZeilen.has(id); offeneZeilen.clear(); if (!warOffen) offeneZeilen.add(id); zeichneListe();
+  }, 250);
 });
+let klappTimer = 0;
 $('#liste thead').addEventListener('click', e => { const th = e.target.closest('th[data-sort]'); if (!th) return; const f = th.dataset.sort; sortierung = { feld:f, auf: sortierung.feld === f ? !sortierung.auf : true }; zeichneListe(); });
 $('#suche').addEventListener('input', zeichneListe);
 $('#nurBestand').addEventListener('change', zeichneListe);
